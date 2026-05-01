@@ -97,7 +97,7 @@ webserv/
 │     ├─ String.cpp
 │     ├─ FileSystem.cpp
 │     └─ Error.cpp
-└─ build/
+└─ .build/
 └─ (object files, binaries, etc. — ideally gitignored)
 ```
 
