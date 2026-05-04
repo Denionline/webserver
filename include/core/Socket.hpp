@@ -5,12 +5,19 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <fcntl.h>
+
+#include "Config.hpp"
 
 class Socket {
 	private:
-		/* data */
+		int	connect( std::string , int );
+
 	public:
+		int	_fd;
+
 		Socket( void );
+		Socket( ServerConfig );
 		Socket( std::string , int );
 		~Socket();
 };
