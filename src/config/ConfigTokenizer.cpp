@@ -91,7 +91,7 @@ std::vector<Token> ConfigTokenizer::tokenize()
 		}
 		else if (c == '}')
 		{
-			tokens.push_back(Token(TOKEN_LBRACE, "}", _line));
+			tokens.push_back(Token(TOKEN_RBRACE, "}", _line));
 			advance();
 		}
 		else if (c == ';')
