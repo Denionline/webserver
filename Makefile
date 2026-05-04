@@ -27,6 +27,18 @@ INC_PATH		= include/
 
 VPATH				= .
 VPATH				= src/
+VPATH				= src/cgi/
+VPATH				= src/config/
+VPATH				= src/core/
+VPATH				= src/http/
+VPATH				= src/routing/
+VPATH				= src/utils/
+
+VPATH				= cgi-bin/
+VPATH				= conf/
+VPATH				= tests/
+VPATH				= uploads/
+VPATH				= www/
 
 # **************************************************************************** #
 #                                    Files                                     #
