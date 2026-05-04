@@ -1,4 +1,4 @@
-#include "../../include/config/ConfigTokenizer.hpp"
+#include <ConfigTokenizer.hpp>
 
 static bool isWhitespace(char c)
 {
