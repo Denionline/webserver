@@ -38,7 +38,7 @@ class ConfigTokenizer
 							ConfigTokenizer(const std::string& source);
 							ConfigTokenizer(const ConfigTokenizer& copy);
 							~ConfigTokenizer();
-		ConfigTokenizer&			operator=(const ConfigTokenizer& copy);
+		ConfigTokenizer&	operator=(const ConfigTokenizer& copy);
 		std::vector<Token>	tokenize();
 };
 
