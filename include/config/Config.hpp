@@ -9,10 +9,10 @@ struct LocationConfig
 	std::string							path;
 	std::string							root;
 	std::string							index;
-	std::string							redirect;
 	std::string							upload_dir;
 	bool								autoindex;
 	std::vector<std::string>			methods;
+	std::map<int, std::string>			redirect;
 	std::map<std::string, std::string>	cgi_extensions;
 
 	LocationConfig() : autoindex(false) {}

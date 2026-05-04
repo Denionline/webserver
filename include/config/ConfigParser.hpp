@@ -6,7 +6,7 @@
 # include <cstdlib>
 # include <cctype>
 
-class Parser
+class ConfigParser
 {
 	private:
 		const std::vector<Token>&	_tokens;
@@ -38,10 +38,10 @@ class Parser
 		std::string					errorMsg(const std::string& msg, int line) const;
 
 	public:
-									Parser(const std::vector<Token>& tokens);
-									Parser(const Parser& copy);
-									~Parser();
-		Parser&						operator=(const Parser& copy);
+									ConfigParser(const std::vector<Token>& tokens);
+									ConfigParser(const ConfigParser& copy);
+									~ConfigParser();
+		ConfigParser&						operator=(const ConfigParser& copy);
 		Config						parse();
 };
 
