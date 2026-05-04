@@ -25,26 +25,28 @@ NAME				= webserv
 BUILD_PATH	= .build/
 INC_PATH		= include/
 
-VPATH				= .
-VPATH				= src/
-VPATH				= src/cgi/
-VPATH				= src/config/
-VPATH				= src/core/
-VPATH				= src/http/
-VPATH				= src/routing/
-VPATH				= src/utils/
+VPATH				+= .
+VPATH				+= src/
+VPATH				+= src/cgi/
+VPATH				+= src/config/
+VPATH				+= src/core/
+VPATH				+= src/http/
+VPATH				+= src/routing/
+VPATH				+= src/utils/
 
-VPATH				= cgi-bin/
-VPATH				= conf/
-VPATH				= tests/
-VPATH				= uploads/
-VPATH				= www/
+VPATH				+= cgi-bin/
+VPATH				+= conf/
+VPATH				+= tests/
+VPATH				+= uploads/
+VPATH				+= www/
 
 # **************************************************************************** #
 #                                    Files                                     #
 # **************************************************************************** #
 
-FILES				+= main
+M						+= main
+
+FILES				+= $(M)
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))
 OBJS				= $(addprefix $(BUILD_PATH), $(addsuffix .o, $(FILES)))
