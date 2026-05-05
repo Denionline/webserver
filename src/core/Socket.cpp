@@ -4,11 +4,11 @@ Socket::Socket()
 {}
 
 Socket::Socket( std::string host , int port ){
-	_fd = connect(host, port);
+	m_fd = connect(host, port);
 }
 
 Socket::Socket( ServerConfig config ){
-	_fd = connect(config.host, config.port);
+	m_fd = connect(config.host, config.port);
 }
 
 Socket::~Socket()

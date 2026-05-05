@@ -14,7 +14,7 @@ class Socket {
 		int	connect( std::string , int );
 
 	public:
-		int	_fd;
+		int	m_fd;
 
 		Socket( void );
 		Socket( ServerConfig );
