@@ -14,7 +14,7 @@ class Socket {
 		int	connect( std::string , int );
 
 	public:
-		std::string	m_host;
+		std::string			m_host;
 		int					m_port;
 		int					m_fd;
 
