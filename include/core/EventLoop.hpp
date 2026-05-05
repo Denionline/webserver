@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Server.hpp"
+#include "Error.hpp"
 
 #include <vector>
 #include <sys/socket.h>

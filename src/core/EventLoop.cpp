@@ -50,7 +50,8 @@ static void	AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, 
 	{
 		ev.events = EPOLLIN;
 		ev.data.fd = sockets[i].m_fd;
-		epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].m_fd, &ev);
+		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].m_fd, &ev) == -1)
+			throw(EpollException("epoll_ctl in AddingSockets failed."));
 		std::cout << "Server connect on port " << sockets[i].m_port << "..." << std::endl;
 	}
 }
@@ -66,14 +67,17 @@ static void	AddingSocketsConection(int sockets_fd, int epollFd)
 	{
 		char client_ip[INET_ADDRSTRLEN];
 		inet_ntop(AF_INET, &(client_addr.sin_addr), client_ip, INET_ADDRSTRLEN);
-		set_nonblocking(client_sock);
+		if (set_nonblocking(client_sock) == false)
+			throw(EpollException("set_nonblocking fail."));
 
 		ev.events = EPOLLIN | EPOLLET;
 		ev.data.fd = client_sock;
-		epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev);
+		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev) == -1)
+			throw(EpollException("epoll_ctl in AddingSocketsConection failed."));
 		std::cout << "New client connected: " << client_sock << std::endl;
 	}
-
+	else
+		throw(EpollException("accept failed in AddingSocketsConection."));
 }
 
 static void	ClientResponse(int event_fd)
@@ -97,9 +101,10 @@ static void	ClientResponse(int event_fd)
 			<< static_cast<int>(ip[1]) << "."
 			<< static_cast<int>(ip[2]) << "."
 			<< static_cast<int>(ip[3]);
-			
+
 		std::string	ip_str = ss.str();
-		getsockname(event_fd, (struct sockaddr *)&my_addr, &len);
+		if (getsockname(event_fd, (struct sockaddr *)&my_addr, &len) == -1)
+			throw(EpollException("getsockname failed in line 105."));
 
 		int	port = ntohs(my_addr.sin_port);
 		std::cout << "Client " << ip_str << ":" << port << " in fd " << event_fd << " says: " << buffer;

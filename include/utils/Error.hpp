@@ -1,3 +1,4 @@
+#pragma once
 #include <exception>
 #include <string>
 
@@ -7,7 +8,7 @@ protected:
 	std::string _msg;
 public:
 	WebserverException(const std::string& msg) : _msg(msg) {}
-	virtual ~WebserverException() {}
+	virtual ~WebserverException() throw() {}
 
 	virtual const char* what() const throw()
 	{
@@ -31,4 +32,10 @@ class	SocketException : public WebserverException
 {
 public:
 	SocketException(const std::string& msg) : WebserverException("Socket Error: " + msg) {}
+};
+
+class	EpollException : public WebserverException 
+{
+public:
+	EpollException(const std::string& msg) : WebserverException("Epoll Error: " + msg) {}
 };
