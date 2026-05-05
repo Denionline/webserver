@@ -1,57 +1,69 @@
 #include "Server.hpp"
 
-#include <cerrno>
-#include <cstring>
-#include <iostream>
 #include <poll.h>
+#include <vector>
+#include <iostream>
 #include <sys/socket.h>
-#include <sys/types.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <unistd.h>
 
-int	main()
-{
-	try
-	{
-		ServerConfig	c;
+void runServer(int serverFd) {
+	std::vector<struct pollfd> fds;
 
-		c.host = "127.0.0.1";
-		c.port = 9000;
+	// Add the server socket as the first entry
+	struct pollfd	serverPollFd;
+	serverPollFd.fd      = serverFd;
+	serverPollFd.events  = POLLIN;  // notify when ready to read (new connection)
+	serverPollFd.revents = 0;
+	fds.push_back(serverPollFd);
 
-		Socket	server(c);
+	std::cout << "Server is running, waiting for connections..." << std::endl;
+	while (true) {
+			int ready = poll(fds.data(), fds.size(), -1); // -1 = wait forever
+			if (ready < 0) {
+					throw std::runtime_error("poll() failed");
+			}
 
-		sockaddr_in	address = {};
-		socklen_t	address_len = sizeof(address);
+			// Check if the server socket has a new incoming connection
+			if (fds[0].revents & POLLIN) {
+					sockaddr_in clientAddr;
+					socklen_t   clientLen = sizeof(clientAddr);
 
-		if (getsockname(server._fd, reinterpret_cast<sockaddr*>(&address), &address_len) < 0)
-			throw std::runtime_error("failed to read the bound port");
+					int clientFd = accept(serverFd, (struct sockaddr*)&clientAddr, &clientLen);
+					if (clientFd < 0) {
+							std::cerr << "accept() failed" << std::endl;
+							continue;
+					}
 
-		int	client_fd = server._fd;
+					// Print info about the new client
+					std::cout << "New client connected: "
+										<< inet_ntoa(clientAddr.sin_addr)
+										<< ":" << ntohs(clientAddr.sin_port)
+										<< " (fd=" << clientFd << ")"
+										<< std::endl;
 
-		pollfd	poll_item;
-		poll_item.fd = server._fd;
-		poll_item.events = POLLIN;
-		poll_item.revents = 0;
-
-		int	poll_result = poll(&poll_item, 1, 1000);
-		if (poll_result < 0)
-			throw std::runtime_error(std::string("poll failed: ") + std::strerror(errno));
-		if (poll_result == 0)
-			throw std::runtime_error("timed out waiting for an incoming connection");
-		if ((poll_item.revents & POLLIN) == 0)
-			throw std::runtime_error("poll reported an unexpected socket state");
-
-		int	accepted_fd = accept(server._fd, 0, 0);
-		if (accepted_fd < 0)
-			throw std::runtime_error(std::string("accept failed: ") + std::strerror(errno));
-
-		close(accepted_fd);
-		close(client_fd);
-		std::cout << "socket smoke test passed\n";
+					// Add the new client to the poll list
+					struct pollfd clientPollFd;
+					clientPollFd.fd      = clientFd;
+					clientPollFd.events  = POLLIN;
+					clientPollFd.revents = 0;
+					fds.push_back(clientPollFd);
+			}
 	}
-	catch (const std::exception& error)
-	{
-		std::cerr << "socket smoke test failed: " << error.what() << '\n';
-		return (1);
-	}
+}
+
+int	main( void ) {
+
+	ServerConfig	conf1;
+
+	conf1.host = "127.0.0.1";
+	conf1.port = 9000;
+
+	Server	server;
+
+	server.addSocket(conf1);
+
+	runServer(server.m_sockets[0].m_fd);
 	return (0);
 }
