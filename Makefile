@@ -23,7 +23,14 @@ NAME				= webserv
 # **************************************************************************** #
 
 BUILD_PATH	= .build/
-INC_PATH		= include/
+
+IPATH				+= include/
+IPATH				+= include/cgi/
+IPATH				+= include/config/
+IPATH				+= include/core/
+IPATH				+= include/http/
+IPATH				+= include/routing/
+IPATH				+= include/utils/
 
 VPATH				+= .
 VPATH				+= src/
@@ -47,6 +54,10 @@ VPATH				+= www/
 M						+= main
 
 FILES				+= $(M)
+FILES				+= Socket
+FILES				+= Server
+FILES				+= ConfigParser
+FILES				+= ConfigTokenizer
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))
 OBJS				= $(addprefix $(BUILD_PATH), $(addsuffix .o, $(FILES)))
@@ -59,7 +70,7 @@ DEPS				= $(addprefix $(BUILD_PATH), $(addsuffix .d, $(FILES)))
 VERSION			= -std=c++98
 CC					= c++ $(VERSION)
 CFLAGS			= -Wall -Wextra -Werror
-IFLAGS			= -MMD -I$(INC_PATH)
+IFLAGS			= -MMD $(addprefix -I,$(IPATH))
 MAKE				= make --no-print-directory
 RM					= rm -rf
 
