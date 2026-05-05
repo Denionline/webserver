@@ -4,10 +4,14 @@ Socket::Socket()
 {}
 
 Socket::Socket( std::string host , int port ){
+	m_host = host;
+	m_port = port;
 	m_fd = connect(host, port);
 }
 
 Socket::Socket( ServerConfig config ){
+	m_host = config.host;
+	m_port = config.port;
 	m_fd = connect(config.host, config.port);
 }
 
