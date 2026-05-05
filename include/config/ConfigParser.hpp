@@ -2,6 +2,7 @@
 # define CONFIGPARSER_HPP
 # include <Config.hpp>
 # include <ConfigTokenizer.hpp>
+# include <exceptions.h>
 # include <sstream>
 # include <cstdlib>
 # include <cctype>

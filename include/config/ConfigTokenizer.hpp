@@ -2,7 +2,6 @@
 # define CONFIGTOKENIZER_HPP
 # include <iostream>
 # include <vector>
-# include <exception>
 
 enum TokenType
 {

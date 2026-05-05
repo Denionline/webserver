@@ -87,7 +87,7 @@ static void printConfig(const Config& cfg)
 	}
 }
 
-int configTest(char* conf)
+static int configTest(char* conf)
 {
 	std::string			source;
 	std::ifstream		file(conf);
@@ -119,8 +119,14 @@ int configTest(char* conf)
 	}
 	catch(const std::exception& e)
 	{
-		std::cerr << "Config error: " << e.what() << std::endl;
+		std::cerr << e.what() << std::endl;
 		return (1);
 	}
 	return (0);
+}
+
+int main(int argc,char* argv[])
+{
+	(--argc, ++argv);
+	return (configTest(*argv));
 }
