@@ -15,50 +15,12 @@
 #define MAX_EVENTS 16
 #define PORT 9000
 
-// void runServer(int serverFd) {
-// 	std::vector<struct pollfd> fds;
+typedef	struct clientContext
+{
+	std::string	host;
+	int			port;
+} clientContext;
 
-// 	// Add the server socket as the first entry
-// 	struct pollfd	serverPollFd;
-// 	serverPollFd.fd      = serverFd;
-// 	serverPollFd.events  = POLLIN;  // notify when ready to read (new connection)
-// 	serverPollFd.revents = 0;
-// 	fds.push_back(serverPollFd);
-
-// 	std::cout << "Server is running, waiting for connections..." << std::endl;
-// 	while (true) {
-// 			int ready = poll(fds.data(), fds.size(), -1); // -1 = wait forever
-// 			if (ready < 0) {
-// 					throw std::runtime_error("poll() failed");
-// 			}
-
-// 			// Check if the server socket has a new incoming connection
-// 			if (fds[0].revents & POLLIN) {
-// 					sockaddr_in clientAddr;
-// 					socklen_t   clientLen = sizeof(clientAddr);
-
-// 					int clientFd = accept(serverFd, (struct sockaddr*)&clientAddr, &clientLen);
-// 					if (clientFd < 0) {
-// 							std::cerr << "accept() failed" << std::endl;
-// 							continue;
-// 					}
-
-// 					// Print info about the new client
-// 					std::cout << "New client connected: "
-// 										<< inet_ntoa(clientAddr.sin_addr)
-// 										<< ":" << ntohs(clientAddr.sin_port)
-// 										<< " (fd=" << clientFd << ")"
-// 										<< std::endl;
-
-// 					// Add the new client to the poll list
-// 					struct pollfd clientPollFd;
-// 					clientPollFd.fd      = clientFd;
-// 					clientPollFd.events  = POLLIN;
-// 					clientPollFd.revents = 0;
-// 					fds.push_back(clientPollFd);
-// 			}
-// 	}
-// }
 
 bool set_nonblocking(int fd)
 {
@@ -67,6 +29,8 @@ bool set_nonblocking(int fd)
 		return false;
 	return (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0);
 }
+
+std::map<int, clientContext> client;
 
 void runServer(Server server) 
 {
@@ -82,47 +46,62 @@ void runServer(Server server)
 		std::cout << "Server connect on port " << sockets[i].m_port << "..." << std::endl;
 	}
 
-
-
 	while (true)
 	{
-		int	newConection = 0;
 		int event_count = epoll_wait(epollFd, events, MAX_EVENTS, -1);
-
+		
 		for (int i = 0; i < event_count; i++)
 		{
+			int	newConection = 0;
+
 			for (size_t j = 0; j < sockets.size(); j++)
 			{
 				if (events[i].data.fd == sockets[j].m_fd)
 				{
-					int client_sock = accept(sockets[j].m_fd, NULL, NULL);
+					struct sockaddr_in client_addr; 
+					socklen_t		ctx_len = sizeof(client_addr);
+
+					int client_sock = accept(sockets[j].m_fd, (struct sockaddr*)&client_addr, &ctx_len);
 					if (client_sock > 0)
 					{
+						char client_ip[INET_ADDRSTRLEN];
+  						inet_ntop(AF_INET, &(client_addr.sin_addr), client_ip, INET_ADDRSTRLEN);
 						set_nonblocking(client_sock);
-	
+
+						int client_port = ntohs(client_addr.sin_port);
+
 						ev.events = EPOLLIN | EPOLLET;
 						ev.data.fd = client_sock;
 						epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev);
 						newConection = 1;
+						client[client_sock] = (clientContext) {.host = client_ip, .port= client_port};
 						std::cout << "New client connected: " << client_sock << std::endl;
-					}
-					else
 						break;
+					}
 				}
 			}
-			if (newConection == 0)
+			if (!newConection)
 			{
 				char buffer[1024] = {0};
 				int bytes_read = read(events[i].data.fd, buffer, sizeof(buffer));
 
 				if (bytes_read <= 0)
 				{
-					std::cout << "Client " << events[i].data.fd << " disconnected." << std::endl;
+					std::cout << "Client in " << events[i].data.fd << " disconnected." << std::endl;
 					close(events[i].data.fd);
 				}
 				else
 				{
-					std::cout << "Client " << events[i].data.fd << " says: " << buffer;
+					struct sockaddr_in	my_addr;
+					socklen_t			len = sizeof(my_addr);
+					getsockname(events[i].data.fd, (struct sockaddr *)&my_addr, &len);
+					unsigned char	*ip = (unsigned char *)&my_addr.sin_addr.s_addr;
+					char			ip_str[16];
+					sprintf(ip_str, "%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
+
+					int	portno = ntohs(my_addr.sin_port);
+					clientContext client_ctx = client[events[i].data.fd];
+					std::cout << "Client " << ip_str << ":" << portno << " in fd " << events[i].data.fd << " says: " << buffer;
 					std::string response = "Message received!\n";
 					send(events[i].data.fd, response.c_str(), response.size(), 0);
 				}
