@@ -27,6 +27,9 @@ int	Socket::connect( std::string host , int port ) {
 
 	fcntl(fd, F_SETFL, O_NONBLOCK);
 
+	int opt = 1;
+	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+
 	sockaddr_in	serverAddress;
 	serverAddress.sin_family = AF_INET;
 	serverAddress.sin_port = htons(port);
