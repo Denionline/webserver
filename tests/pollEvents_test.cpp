@@ -8,7 +8,7 @@
 #include <fcntl.h>
 
 #define MAX_EVENTS 16
-#define PORT 9999
+#define PORT 9000
 
 bool set_nonblocking(int fd)
 {
@@ -18,7 +18,7 @@ bool set_nonblocking(int fd)
 	return (fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0);
 }
 
-int main() 
+int main()
 {
 	int sockfd = socket(AF_INET, SOCK_STREAM, 0);
 	if (sockfd == -1) {
@@ -44,7 +44,7 @@ int main()
 		return 1;
 	}
 
-	int epollFd = epoll_create1(0);
+	int epollFd = epoll_create(MAX_EVENTS);
 	struct epoll_event ev, events[MAX_EVENTS];
 
 	ev.events = EPOLLIN;
@@ -56,7 +56,8 @@ int main()
 	while (true)
 	{
 		int event_count = epoll_wait(epollFd, events, MAX_EVENTS, -1);
-		
+
+		std::cout << "After epoll_wait: " << event_count << std::endl;
 		for (int i = 0; i < event_count; i++)
 		{
 			if (events[i].data.fd == sockfd)
@@ -65,13 +66,15 @@ int main()
 				if (client_sock > 0)
 				{
 					set_nonblocking(client_sock);
-					
+
 					ev.events = EPOLLIN | EPOLLET;
 					ev.data.fd = client_sock;
 					epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev);
 
 					std::cout << "New client connected: " << client_sock << std::endl;
 				}
+				else
+					break;
 			}
 			else {
 				char buffer[1024] = {0};
@@ -82,7 +85,7 @@ int main()
 					std::cout << "Client " << events[i].data.fd << " disconnected." << std::endl;
 					close(events[i].data.fd);
 				}
-				else 
+				else
 				{
 					std::cout << "Client " << events[i].data.fd << " says: " << buffer;
 					std::string response = "Message received!\n";
