@@ -55,6 +55,9 @@ M						+= main
 
 FILES				+= $(M)
 FILES				+= Socket
+FILES				+= Server
+FILES				+= ConfigParser
+FILES				+= ConfigTokenizer
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))
 OBJS				= $(addprefix $(BUILD_PATH), $(addsuffix .o, $(FILES)))
