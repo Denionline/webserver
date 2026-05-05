@@ -2,7 +2,7 @@
 # define CONFIGPARSER_HPP
 # include <Config.hpp>
 # include <ConfigTokenizer.hpp>
-# include <exceptions.h>
+# include <Error.hpp>
 # include <sstream>
 # include <cstdlib>
 # include <cctype>
@@ -42,7 +42,7 @@ class ConfigParser
 									ConfigParser(const std::vector<Token>& tokens);
 									ConfigParser(const ConfigParser& copy);
 									~ConfigParser();
-		ConfigParser&						operator=(const ConfigParser& copy);
+		ConfigParser&				operator=(const ConfigParser& copy);
 		Config						parse();
 };
 

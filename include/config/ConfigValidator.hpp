@@ -1,7 +1,7 @@
 #ifndef CONFIGVALIDATOR_HPP
 # define CONFIGVALIDATOR_HPP
 # include <Config.hpp>
-# include <exceptions.h>
+# include <Error.hpp>
 # include <set>
 # include <sstream>
 # include <cstdlib>

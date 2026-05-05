@@ -1,40 +1,41 @@
 #include <ConfigParser.hpp>
+#include <ConfigValidator.hpp>
 #include <fstream>
 
-static void printTokens(const std::vector<Token>& tokens)
-{
-	std::cout << "=== TOKEN STREAM ===" << std::endl;
-	for (size_t i = 0; i < tokens.size(); ++i)
-	{
-		const Token&	t = tokens[i];
+// static void printTokens(const std::vector<Token>& tokens)
+// {
+// 	std::cout << "=== TOKEN STREAM ===" << std::endl;
+// 	for (size_t i = 0; i < tokens.size(); ++i)
+// 	{
+// 		const Token&	t = tokens[i];
 
-		std::cout << "  line " << t.line << "  ";
-		switch (t.type)
-		{
-			case TOKEN_WORD:
-				std::cout << "WORD       '" << t.value << "'";
-				break ;
-			case TOKEN_LBRACE:
-				std::cout << "LBRACE     '{'";
-				break ;
-			case TOKEN_RBRACE:
-				std::cout << "RBRACE     '}'";
-				break ;
-			case TOKEN_SEMICOLON:
-				std::cout << "SEMICOLON  ';'";
-				break ;
-			case TOKEN_EOF:
-				std::cout << "EOF";
-				break ;
-		}
-		std::cout << std::endl;
-	}
-	std::cout << std::endl;
-}
+// 		std::cout << "  line " << t.line << "  ";
+// 		switch (t.type)
+// 		{
+// 			case TOKEN_WORD:
+// 				std::cout << "WORD       '" << t.value << "'";
+// 				break ;
+// 			case TOKEN_LBRACE:
+// 				std::cout << "LBRACE     '{'";
+// 				break ;
+// 			case TOKEN_RBRACE:
+// 				std::cout << "RBRACE     '}'";
+// 				break ;
+// 			case TOKEN_SEMICOLON:
+// 				std::cout << "SEMICOLON  ';'";
+// 				break ;
+// 			case TOKEN_EOF:
+// 				std::cout << "EOF";
+// 				break ;
+// 		}
+// 		std::cout << std::endl;
+// 	}
+// 	std::cout << std::endl;
+// }
 
-static void printConfig(const Config& cfg)
+static void printConfig(const Config& cfg, const char* conf)
 {
-	std::cout << "=== CONFIG MODEL ===" << std::endl;
+	std::cout << "=== CONFIG FILE " << conf << " ===" << std::endl;
 	for (size_t si = 0; si < cfg.servers.size(); ++si)
 	{
 		const ServerConfig&		srv = cfg.servers[si];
@@ -83,11 +84,10 @@ static void printConfig(const Config& cfg)
 			for (ci = loc.cgi_extensions.begin(); ci != loc.cgi_extensions.end(); ++ci)
 				std::cout << "    cgi     " << ci->first << "  ->  " << ci->second << std::endl;
 		}
-		std::cout << std::endl;
 	}
 }
 
-static int configTest(char* conf)
+static void configTest(const char* conf)
 {
 	std::string			source;
 	std::ifstream		file(conf);
@@ -96,12 +96,12 @@ static int configTest(char* conf)
 	if (!conf)
 	{
 		std::cerr << "Error: no config file" << std::endl;
-		return (1);
+		return ;
 	}
 	if (!file.is_open())
 	{
 		std::cerr << "Error: cannot open '" << conf << "'" << std::endl;
-		return (1);
+		return ;
 	}
 
 	buf << file.rdbuf();
@@ -111,22 +111,29 @@ static int configTest(char* conf)
 	{
 		ConfigTokenizer		tokenizer(source);
 		std::vector<Token>	tokens = tokenizer.tokenize();
-		printTokens(tokens);
+		// printTokens(tokens);
 
 		ConfigParser		parser(tokens);
 		Config				cfg = parser.parse();
-		printConfig(cfg);
+		printConfig(cfg, conf);
+
+		ConfigValidator		validator(cfg);
+		validator.validate();
+		std::cout << "=== VALID CONFIGURATION FILE ===" << std::endl;
+		std::cout << "'" << conf << "' is a valid configuration file" << std::endl;
+		std::cout << std::endl;
 	}
 	catch(const std::exception& e)
 	{
+		std::cerr << "=== INVALID CONFIGURATION FILE ===" << std::endl;
 		std::cerr << e.what() << std::endl;
-		return (1);
+		std::cout << std::endl;
 	}
-	return (0);
 }
 
-int main(int argc,char* argv[])
+int main(int argc, char* argv[])
 {
-	(--argc, ++argv);
-	return (configTest(*argv));
+	for (int i = 1; i < argc; ++i)
+		configTest(argv[i]);
+	return (0);
 }

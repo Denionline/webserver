@@ -99,7 +99,7 @@ void ConfigValidator::checkHost(const std::string& host, const std::string& ctx)
 	std::vector<std::string>	octets;
 	std::string					current;
 
-	for (size_t i = 0; i < host.size(); ++i)
+	for (size_t i = 0; i <= host.size(); ++i)
 	{
 		if (i == host.size() || host[i] == '.')
 		{
