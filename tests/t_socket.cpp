@@ -57,10 +57,7 @@ int	main( int argc , char *argv[] ) {
 	try {
 		Server	server(config.servers);
 
-		for (size_t i = 0; i < config.servers.size(); i++)
-		{
-			EventLoop(server);
-		}
+		EventLoop(server);
 	}
 	catch(const std::exception& e) {
 		std::cerr << e.what() << '\n';
