@@ -1,5 +1,7 @@
 #include "Server.hpp"
+#include <ConfigParser.hpp>
 
+#include <fstream>
 #include <poll.h>
 #include <vector>
 #include <iostream>
@@ -53,17 +55,56 @@ void runServer(int serverFd) {
 	}
 }
 
-int	main( void ) {
+Config configTest(char* conf)
+{
+	Config					result = {};
+	std::string			source;
+	std::ifstream		file(conf);
+	std::ostringstream	buf;
 
-	ServerConfig	conf1;
+	if (!conf)
+	{
+		std::cerr << "Error: no config file" << std::endl;
+	}
+	if (!file.is_open())
+	{
+		std::cerr << "Error: cannot open '" << conf << "'" << std::endl;
+	}
 
-	conf1.host = "127.0.0.1";
-	conf1.port = 9000;
+	buf << file.rdbuf();
+	source = buf.str();
 
-	Server	server;
+	try
+	{
+		ConfigTokenizer		tokenizer(source);
+		std::vector<Token>	tokens = tokenizer.tokenize();
 
-	server.addSocket(conf1);
+		ConfigParser		parser(tokens);
 
-	runServer(server.m_sockets[0].m_fd);
+		result = parser.parse();
+		return (result);
+	}
+	catch(const std::exception& e)
+	{
+		std::cerr << "Config error: " << e.what() << std::endl;
+	}
+	return (result);
+}
+
+int	main( int argc , char *argv[] ) {
+	(--argc, ++argv);
+
+	Config				config = configTest(*argv);
+
+	try {
+		Server	server(config.servers);
+
+		runServer(server.m_sockets[0].m_fd);
+	}
+	catch(const std::exception& e) {
+		std::cerr << e.what() << '\n';
+	}
+
+
 	return (0);
 }
