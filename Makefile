@@ -58,6 +58,7 @@ FILES				+= Socket
 FILES				+= Server
 FILES				+= ConfigParser
 FILES				+= ConfigTokenizer
+FILES				+= EventLoop
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))
 OBJS				= $(addprefix $(BUILD_PATH), $(addsuffix .o, $(FILES)))
