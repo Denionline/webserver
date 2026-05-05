@@ -139,9 +139,9 @@ void ConfigValidator::checkPort(int port, const std::string& ctx) const
 
 void ConfigValidator::checkMaxBodySize(size_t size, const std::string& ctx) const
 {
-	const size_t	TEN_GIB = static_cast<size_t>(10) * 1024 * 1024 * 1024;
+	const size_t	tenGib = static_cast<size_t>(10) * 1024 * 1024 * 1024;
 
-	if (size > TEN_GIB)
+	if (size > tenGib)
 		throw ConfigException(ctx + ": client_max_body_size exceeds 10 GiB -- check for a unit-suffix typo");
 }
 
