@@ -13,5 +13,5 @@ class Server {
 		Server( const std::vector<ServerConfig> );
 		~Server();
 
-		void	addSocket( ServerConfig );
+		void	addSocket( Socket );
 };

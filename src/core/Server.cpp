@@ -14,8 +14,6 @@ Server::Server( const std::vector<ServerConfig> config ) {
 Server::~Server()
 {}
 
-void	Server::addSocket( ServerConfig c ) {
-	Socket	newSocket(c.host, c.port);
-
-	m_sockets.push_back(newSocket);
+void	Server::addSocket( Socket s ) {
+	m_sockets.push_back(s);
 }
