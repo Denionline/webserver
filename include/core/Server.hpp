@@ -7,9 +7,11 @@
 
 class Server {
 	public:
-		std::vector<Socket>	sockets;
+		std::vector<Socket>	m_sockets;
 
 		Server();
 		Server( const std::vector<ServerConfig> );
 		~Server();
+
+		void	addSocket( ServerConfig );
 };
