@@ -59,6 +59,6 @@ int	Socket::connect( std::string host , int port ) {
 
 std::ostream &operator<<(std::ostream &stream, Socket const &other)
 {
-	stream << ":" << other.getHost() << ":" << other.getPort();
+	stream << other.getHost() << ":" << other.getPort();
 	return (stream);
 }
