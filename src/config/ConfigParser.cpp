@@ -53,7 +53,7 @@ const Token& ConfigParser::expect(TokenType type, const std::string& context)
 				wanted = "end-of-file";
 				break ;
 		}
-		throw std::runtime_error(errorMsg("expected " + wanted + " in " + context + " but got '" + peek().value + "'", peek().line));
+		throw ConfigException(errorMsg("expected " + wanted + " in " + context + " but got '" + peek().value + "'", peek().line));
 	}
 	return (advance());
 }
@@ -63,7 +63,7 @@ const Token& ConfigParser::expectWord(const std::string& value, const std::strin
 	const Token&	t = expect(TOKEN_WORD, context);
 
 	if (t.value != value)
-		throw std::runtime_error(errorMsg("expected " + value + " in " + context + " but got '" + t.value + "'", t.line));
+		throw ConfigException(errorMsg("expected " + value + " in " + context + " but got '" + t.value + "'", t.line));
 	return (t);
 }
 
@@ -76,7 +76,7 @@ Config ConfigParser::parse()
 		if (peek().type == TOKEN_WORD && peek().value == "server")
 			cfg.servers.push_back(parseServer());
 		else
-			throw std::runtime_error(errorMsg("unexpected token '" + peek().value + "' at top level (expected 'server')", peek().line));
+			throw ConfigException(errorMsg("unexpected token '" + peek().value + "' at top level (expected 'server')", peek().line));
 	}
 	return (cfg);
 }
@@ -90,7 +90,7 @@ ServerConfig ConfigParser::parseServer()
 	while (peek().type != TOKEN_RBRACE && peek().type != TOKEN_EOF)
 	{
 		if (peek().type != TOKEN_WORD)
-			throw std::runtime_error(errorMsg("expected directive name inside server block", peek().line));
+			throw ConfigException(errorMsg("expected directive name inside server block", peek().line));
 
 		std::string		keyword = peek().value;
 
@@ -105,7 +105,7 @@ ServerConfig ConfigParser::parseServer()
 		else if (keyword == "location")
 			srv.locations.push_back(parseLocation());
 		else
-			throw std::runtime_error(errorMsg("unknown server directive '" + keyword + "'", peek().line));
+			throw ConfigException(errorMsg("unknown server directive '" + keyword + "'", peek().line));
 	}
 	expect(TOKEN_RBRACE, "server block");
 	return (srv);
@@ -121,7 +121,7 @@ LocationConfig ConfigParser::parseLocation()
 	while (peek().type != TOKEN_RBRACE && peek().type != TOKEN_EOF)
 	{
 		if (peek().type != TOKEN_WORD)
-			throw std::runtime_error(errorMsg("expected directive name inside location block", peek().line));
+			throw ConfigException(errorMsg("expected directive name inside location block", peek().line));
 
 		std::string keyword = peek().value;
 
@@ -140,7 +140,7 @@ LocationConfig ConfigParser::parseLocation()
 		else if (keyword == "cgi")
 			parseCgiDirective(loc);
 		else
-			throw std::runtime_error(errorMsg("unknown location directive '" + keyword + "'", peek().line));
+			throw ConfigException(errorMsg("unknown location directive '" + keyword + "'", peek().line));
 	}
 	expect(TOKEN_RBRACE, "location block");
 	return (loc);
@@ -149,7 +149,7 @@ LocationConfig ConfigParser::parseLocation()
 size_t ConfigParser::parseSize(const std::string& s, int line) const
 {
 	if (s.empty())
-		throw std::runtime_error(errorMsg("empty size value", line));
+		throw ConfigException(errorMsg("empty size value", line));
 
 	char			lastChar = static_cast<char>(std::tolower(static_cast<unsigned char>(s[s.size() - 1])));
 	size_t			multiplier = 1;
@@ -175,14 +175,14 @@ size_t ConfigParser::parseSize(const std::string& s, int line) const
 	unsigned long	value = std::strtoul(digits.c_str(), &end, 10);
 
 	if (*end != '\0')
-		throw std::runtime_error(errorMsg("invalid size value '" + s + "'", line));
+		throw ConfigException(errorMsg("invalid size value '" + s + "'", line));
 	return (static_cast<size_t>(value) * multiplier);
 }
 
 std::string ConfigParser::errorMsg(const std::string& msg, int line) const
 {
 	std::ostringstream	oss;
-	oss << "[line " << line << "]" << msg;
+	oss << "[line " << line << "] " << msg;
 	return (oss.str());
 }
 
@@ -204,7 +204,7 @@ void ConfigParser::parseListenDirective(ServerConfig& srv)
 	long			port = std::strtol(raw.c_str(), &end, 10);
 
 	if (*end != '\0' || port <= 0 || port > 65535)
-		throw std::runtime_error(errorMsg("invalid port value '" + raw + "'", val.line));
+		throw ConfigException(errorMsg("invalid port value '" + raw + "'", val.line));
 	srv.port = static_cast<int>(port);
 	expect(TOKEN_SEMICOLON, "listen directive");
 }
@@ -226,7 +226,7 @@ void ConfigParser::parseErrorPageDirective(ServerConfig& srv)
 	long			status = std::strtol(code.value.c_str(), &end, 10);
 
 	if (*end != '\0' || status < 100 || status > 599)
-		throw std::runtime_error(errorMsg("invalid HTTP status code '" + code.value + "'", code.line));
+		throw ConfigException(errorMsg("invalid HTTP status code '" + code.value + "'", code.line));
 	srv.error_pages[static_cast<int>(status)] = path.value;
 	expect(TOKEN_SEMICOLON, "error_page directive");
 }
@@ -258,7 +258,7 @@ void ConfigParser::parseMethodsDirective(LocationConfig& loc)
 {
 	advance();
 	if (peek().type != TOKEN_WORD)
-		throw std::runtime_error(errorMsg("expected at least one HTTP method after 'methods'", peek().line));
+		throw ConfigException(errorMsg("expected at least one HTTP method after 'methods'", peek().line));
 	while (peek().type == TOKEN_WORD)
 		loc.methods.push_back(advance().value);
 	expect(TOKEN_SEMICOLON, "methods directive");
@@ -275,7 +275,7 @@ void ConfigParser::parseAutoindexDirective(LocationConfig& loc)
 	else if (val.value == "off")
 		loc.autoindex = false;
 	else
-		throw std::runtime_error(errorMsg("autoindex value must be 'on' or 'off', got '" + val.value + "'", val.line));
+		throw ConfigException(errorMsg("autoindex value must be 'on' or 'off', got '" + val.value + "'", val.line));
 	expect(TOKEN_SEMICOLON, "autoindex directive");
 }
 
@@ -289,7 +289,7 @@ void ConfigParser::parseReturnDirective(LocationConfig& loc)
 	long			status = std::strtol(code.value.c_str(), &end, 10);
 
 	if (*end != '\0' || status < 100 || status > 599)
-		throw std::runtime_error(errorMsg("invalid HTTP status code '" + code.value + "'", code.line));
+		throw ConfigException(errorMsg("invalid HTTP status code '" + code.value + "'", code.line));
 	loc.redirect[static_cast<int>(status)] = path.value;
 	expect(TOKEN_SEMICOLON, "return directive");
 }
