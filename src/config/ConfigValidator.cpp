@@ -303,3 +303,41 @@ void ConfigValidator::checkCgiExtensions(const std::map<std::string, std::string
 			throw ConfigException(ctx + ": CGI interpreter path '" + interp + "' must be an absolute path starting with '/'");
 	}
 }
+
+Config ConfigValidator::setup(const char* conf)
+{
+	std::string			source;
+	std::ifstream		file(conf);
+	std::ostringstream	buf;
+
+	if (!conf)
+	{
+		std::cerr << "Error: no config file" << std::endl;
+	}
+	if (!file.is_open())
+	{
+		std::cerr << "Error: cannot open '" << conf << "'" << std::endl;
+	}
+
+	buf << file.rdbuf();
+	source = buf.str();
+
+	Config				cfg = {};
+
+	try
+	{
+		ConfigTokenizer		tokenizer(source);
+		std::vector<Token>	tokens = tokenizer.tokenize();
+
+		ConfigParser		parser(tokens);
+		cfg = parser.parse();
+
+		ConfigValidator		validator(cfg);
+		validator.validate();
+	}
+	catch(const std::exception& e)
+	{
+		std::cerr << e.what() << std::endl;
+	}
+	return (cfg);
+}
