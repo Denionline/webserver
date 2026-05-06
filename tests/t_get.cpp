@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "EventLoop.hpp"
 #include <ConfigParser.hpp>
 #include <ConfigValidator.hpp>
 
@@ -12,10 +13,10 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
-void runServer(Socket so, size_t srvIdx) {
+#include <sys/epoll.h>
+void runServer(int serverFd, size_t srvIdx) {
 	std::vector<struct pollfd> fds;
 
-	int serverFd = so.m_fd;
 	// Add the server socket as the first entry
 	struct pollfd			serverPollFd;
 	serverPollFd.fd			= serverFd;
@@ -23,7 +24,7 @@ void runServer(Socket so, size_t srvIdx) {
 	serverPollFd.revents	= 0;
 	fds.push_back(serverPollFd);
 
-	std::cout << "Server " << so.m_host << ":" << so.m_port << " is running, waiting for connections..." << std::endl;
+	std::cout << "Server #" << srvIdx << " is running, waiting for connections..." << std::endl;
 	while (true) {
 		int ready = poll(fds.data(), fds.size(), -1); // -1 = wait forever
 		if (ready < 0) {
@@ -52,7 +53,8 @@ void runServer(Socket so, size_t srvIdx) {
 			std::cout	<< "New client connected to server #"
 						<< srvIdx
 						<< " :"
-						<< so.m_host << ":" << so.m_port
+						<< inet_ntoa(clientAddr.sin_addr)
+						<< ":" << ntohs(clientAddr.sin_port)
 						<< " (fd=" << clientFd << ")"
 						<< std::endl;
 
@@ -106,27 +108,16 @@ Config configTest(char* conf)
 int	main( int argc , char *argv[] ) {
 	(--argc, ++argv);
 
-	Config				config = configTest(*argv);
+	Config	config = configTest(*argv);
+
 	ConfigValidator		validator(config);
 
 	try {
 		validator.validate();
 
-		Server				server(config.servers);
-		std::vector<pid_t>	pids;
-
-		for (size_t i = 0; i < server.m_sockets.size(); i++)
-		{
-			pid_t	pid = fork();
-
-			if (pid == 0) {
-				runServer(server.m_sockets[i], i);
-				break ;
-			}
-			pids.push_back(pid);
-		}
-		for (std::vector<pid_t>::const_iterator pi = pids.begin(); pi != pids.end(); ++pi)
-			waitpid(*pi, NULL, 0);
+		Server		server(config.servers);
+		EventLoop	loop(server);
+		loop.RunLoop();
 	}
 	catch(const std::exception& e) {
 		return (1);
