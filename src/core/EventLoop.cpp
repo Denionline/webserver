@@ -10,12 +10,12 @@ void	EventLoop(Server server)
 	std::vector<Socket> sockets =  server.m_sockets;
 	int epollFd = epoll_create(MAX_EVENTS);
 	struct epoll_event ev, events[MAX_EVENTS];
-	
+
 	AddingSockets(sockets, ev, epollFd);
 	while (true)
 	{
 		int event_count = epoll_wait(epollFd, events, MAX_EVENTS, -1);
-		
+
 		for (int i = 0; i < event_count; i++)
 		{
 			int	newConection = 0;
@@ -25,7 +25,7 @@ void	EventLoop(Server server)
 				if (events[i].data.fd == sockets[j].m_fd)
 				{
 					AddingSocketsConection(sockets[j].m_fd, epollFd);
-					newConection = 1;		
+					newConection = 1;
 				}
 			}
 			if (!newConection)
@@ -58,7 +58,7 @@ static void	AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, 
 
 static void	AddingSocketsConection(int sockets_fd, int epollFd)
 {
-	struct sockaddr_in	client_addr; 
+	struct sockaddr_in	client_addr;
 	socklen_t			ctx_len = sizeof(client_addr);
 	struct epoll_event ev;
 
@@ -94,6 +94,11 @@ static void	ClientResponse(int event_fd)
 	{
 		struct sockaddr_in	my_addr;
 		socklen_t			len = sizeof(my_addr);
+
+		if (getsockname(event_fd, (struct sockaddr *)&my_addr, &len) == -1) {
+			throw(EpollException("getsockname failed in line 105."));
+		}
+
 		unsigned char		*ip = (unsigned char *)&my_addr.sin_addr.s_addr;
 		std::stringstream	ss;
 
@@ -103,8 +108,7 @@ static void	ClientResponse(int event_fd)
 			<< static_cast<int>(ip[3]);
 
 		std::string	ip_str = ss.str();
-		if (getsockname(event_fd, (struct sockaddr *)&my_addr, &len) == -1)
-			throw(EpollException("getsockname failed in line 105."));
+
 
 		int	port = ntohs(my_addr.sin_port);
 		std::cout << "Client " << ip_str << ":" << port << " in fd " << event_fd << " says: " << buffer;
