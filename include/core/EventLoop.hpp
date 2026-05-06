@@ -9,6 +9,19 @@
 #include <sys/epoll.h>
 #include <sstream>
 
-#define MAX_EVENTS 16
+class EventLoop
+{
+private:
+	const int			_maxEvent;
+	const Server		_server;
+	inline static bool	set_nonblocking(int fd);
+	static void			AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
+	static void			AddingSocketsConection(Socket socket, int epollFd);
+	static void			ClientResponse(int event_fd);
 
-void		EventLoop(Server server);
+public:
+	EventLoop(const Server& server);
+	~EventLoop();
+
+	void	RunLoop();
+};

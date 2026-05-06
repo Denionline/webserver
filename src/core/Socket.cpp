@@ -1,5 +1,15 @@
 #include "Socket.hpp"
 
+std::string Socket::getHost() const
+{
+	return (this->m_host);
+}
+
+int Socket::getPort() const
+{
+	return (this->m_port);
+}
+
 Socket::Socket()
 {}
 
@@ -45,4 +55,10 @@ int	Socket::connect( std::string host , int port ) {
 	}
 
 	return (fd);
+}
+
+std::ostream &operator<<(std::ostream &stream, Socket const &other)
+{
+	stream << ":" << other.getHost() << ":" << other.getPort();
+	return (stream);
 }
