@@ -46,7 +46,10 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 		ev.events = EPOLLIN;
 		ev.data.fd = sockets[i].m_fd;
 		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].m_fd, &ev) == -1)
-			throw(EpollException("epoll_ctl in AddingSockets failed."));
+		{
+			std::cerr << "Failed to accept Server # " << i << " (" << sockets[i] << ")" << std::endl;
+			continue;
+		}
 		std::cout << "Server #" << i << " (" << sockets[i] 
 		<< ") is running, waiting for connections..." << std::endl;
 	}
@@ -64,16 +67,21 @@ void EventLoop::AddingSocketsConection(Socket socket, int epollFd)
 		char client_ip[INET_ADDRSTRLEN];
 		inet_ntop(AF_INET, &(client_addr.sin_addr), client_ip, INET_ADDRSTRLEN);
 		if (set_nonblocking(client_sock) == false)
-			throw(EpollException("set_nonblocking fail."));
-
+		{
+			std::cerr << "Failing to set client in server " << socket << " (fd=" << client_sock << ") Non Blocking." << std::endl;
+			return ;
+		}
 		ev.events = EPOLLIN | EPOLLET;
 		ev.data.fd = client_sock;
 		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev) == -1)
-			throw(EpollException("epoll_ctl in AddingSocketsConection failed."));
+		{
+			std::cerr << "epoll_ctl failed to add the client in server " << socket << " (fd=" << client_sock << ")" << std::endl;
+			return ;
+		}
 		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
 	}
 	else
-		throw(EpollException("accept failed in AddingSocketsConection."));
+		std::cerr << "Refused clinet (fd=" << client_sock << ") in ser" << std::endl;
 }
 
 void EventLoop::ClientResponse(int event_fd)
@@ -105,7 +113,6 @@ void EventLoop::ClientResponse(int event_fd)
 
 		std::string	ip_str = ss.str();
 
-
 		int	port = ntohs(my_addr.sin_port);
 		std::cout << "Client " << ip_str << ":" << port << " in fd " << event_fd << " says: " << buffer;
 		std::string response = "Message received!\n";
@@ -113,10 +120,20 @@ void EventLoop::ClientResponse(int event_fd)
 	}
 }
 
-EventLoop::EventLoop(const Server &server) : _maxEvent(32), _server(server)
+EventLoop::EventLoop(const Server &server) : _maxEvent(32), _server(server), _connectedServers(0)
 {
 }
 
 EventLoop::~EventLoop()
 {
+}
+
+inline int EventLoop::getConnectedServers() const
+{
+	return (this->_connectedServers);
+}
+
+inline void EventLoop::setConnectedServers(int newValue)
+{
+	this->_connectedServers = newValue;
 }

@@ -14,6 +14,7 @@ class EventLoop
 private:
 	const int			_maxEvent;
 	const Server		_server;
+	int					_connectedServers;
 	inline static bool	set_nonblocking(int fd);
 	static void			AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
 	static void			AddingSocketsConection(Socket socket, int epollFd);
@@ -22,6 +23,9 @@ private:
 public:
 	EventLoop(const Server& server);
 	~EventLoop();
+
+	inline int	getConnectedServers() const;
+	inline void	setConnectedServers(int newValue);
 
 	void	RunLoop();
 };
