@@ -47,7 +47,7 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 		ev.data.fd = sockets[i].m_fd;
 		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].m_fd, &ev) == -1)
 			throw(EpollException("epoll_ctl in AddingSockets failed."));
-		std::cout << "Server #" << i << " (" << sockets[i] 
+		std::cout << "Server #" << i << " (" << sockets[i]
 		<< ") is running, waiting for connections..." << std::endl;
 	}
 }
@@ -106,8 +106,17 @@ void EventLoop::ClientResponse(int event_fd)
 		std::string	ip_str = ss.str();
 
 
-		int	port = ntohs(my_addr.sin_port);
-		std::cout << "Client " << ip_str << ":" << port << " in fd " << event_fd << " says: " << buffer;
+		// int	port = ntohs(my_addr.sin_port);
+		// std::cout << "Client " << ip_str << ":" << port << " in fd " << event_fd << " says: " << buffer;
+
+		std::string			sbuffer(buffer);
+		std::stringstream	ssbuffer(sbuffer);
+
+		std::string	result;
+		while (getline(ssbuffer, result, '\n')) {
+			std::cout << "Drink it => " << result << std::endl;
+		}
+
 		std::string response = "Message received!\n";
 		send(event_fd, response.c_str(), response.size(), 0);
 	}
