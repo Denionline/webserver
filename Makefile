@@ -58,6 +58,7 @@ FILES				+= Socket
 FILES				+= Server
 FILES				+= ConfigParser
 FILES				+= ConfigTokenizer
+FILES				+= EventLoop
 FILES				+= ConfigValidator
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))

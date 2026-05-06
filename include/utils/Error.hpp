@@ -34,3 +34,9 @@ class	SocketException : public WebserverException
 public:
 	SocketException(const std::string& msg) : WebserverException("Socket Error: " + msg) {}
 };
+
+class	EpollException : public WebserverException 
+{
+public:
+	EpollException(const std::string& msg) : WebserverException("Epoll Error: " + msg) {}
+};

@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "EventLoop.hpp"
 #include <ConfigParser.hpp>
 #include <ConfigValidator.hpp>
 
@@ -12,6 +13,7 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
+#include <sys/epoll.h>
 void runServer(int serverFd, size_t srvIdx) {
 	std::vector<struct pollfd> fds;
 
@@ -105,6 +107,8 @@ Config configTest(char* conf)
 
 int	main( int argc , char *argv[] ) {
 	(--argc, ++argv);
+
+	Config	config = configTest(*argv);
 	
 	Config				config = configTest(*argv);
 	ConfigValidator		validator(config);
@@ -112,6 +116,8 @@ int	main( int argc , char *argv[] ) {
 	try {
 		validator.validate();
 
+		EventLoop loop(server);
+		loop.RunLoop();
 		Server				server(config.servers);
 		size_t				so = 0;
 		std::vector<pid_t>	pids;
