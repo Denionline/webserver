@@ -2,9 +2,9 @@
 #                                    Colors                                    #
 # **************************************************************************** #
 
-C_STD				= \033[0;39m
+C_STD			= \033[0;39m
 C_GRAY			= \033[0;90m
-C_RED				= \033[0;91m
+C_RED			= \033[0;91m
 C_GREEN			= \033[0;92m
 C_YELLOW		= \033[0;93m
 C_BLUE			= \033[0;94m
@@ -22,7 +22,7 @@ NAME				= webserv
 #                                    Path's                                    #
 # **************************************************************************** #
 
-BUILD_PATH	= .build/
+BUILD_PATH			= .build/
 
 IPATH				+= include/
 IPATH				+= include/cgi/
@@ -51,7 +51,7 @@ VPATH				+= www/
 #                                    Files                                     #
 # **************************************************************************** #
 
-M						+= main
+M					+= main
 
 FILES				+= $(M)
 FILES				+= Socket
@@ -67,10 +67,10 @@ DEPS				= $(addprefix $(BUILD_PATH), $(addsuffix .d, $(FILES)))
 #                                  Compiler                                    #
 # **************************************************************************** #
 
-VERSION			= -std=c++98
+VERSION				= -std=c++98
 CC					= c++ $(VERSION)
-CFLAGS			= -Wall -Wextra -Werror
-IFLAGS			= -MMD $(addprefix -I,$(IPATH))
+CFLAGS				= -Wall -Wextra -Werror
+IFLAGS				= -MMD $(addprefix -I,$(IPATH))
 MAKE				= make --no-print-directory
 RM					= rm -rf
 
