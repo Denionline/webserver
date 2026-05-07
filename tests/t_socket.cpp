@@ -1,14 +1,12 @@
 #include "Server.hpp"
 #include "EventLoop.hpp"
 #include <ConfigParser.hpp>
-#include <ConfigValidator.hpp>
 
 #include <fstream>
 #include <poll.h>
 #include <vector>
 #include <iostream>
 #include <sys/socket.h>
-#include <sys/wait.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
@@ -26,8 +24,9 @@ int	main( int argc , char *argv[] ) {
 		loop.RunLoop();
 	}
 	catch(const std::exception& e) {
-		return (1);
+		std::cerr << e.what() << '\n';
 	}
+
 
 	return (0);
 }

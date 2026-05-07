@@ -8,16 +8,27 @@
 #include <unistd.h>
 #include <sys/epoll.h>
 #include <sstream>
+#include <csignal>
+#include <set>
+
+struct ClientInfo
+{
+	std::string ip;
+	int			port;
+};
 
 class EventLoop
 {
 private:
-	const int			_maxEvent;
-	const Server		_server;
-	inline static bool	set_nonblocking(int fd);
-	static void			AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
-	static void			AddingSocketsConection(Socket socket, int epollFd);
-	static void			ClientResponse(int event_fd);
+	std::map<int, Socket*>		_listenFds;
+	std::map<int, ClientInfo>	_activeClients;
+	const int					_maxEvent;
+	const int					_maxBuffer;
+	const Server				_server;
+	inline static bool			set_nonblocking(int fd);
+	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
+	void						AddingSocketsConection(Socket& socket, int epollFd);
+	void						ClientResponse(int event_fd);
 
 public:
 	EventLoop(const Server& server);
