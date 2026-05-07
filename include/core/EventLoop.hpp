@@ -9,6 +9,7 @@
 #include <sys/epoll.h>
 #include <sstream>
 #include <csignal>
+#include <cerrno>
 #include <set>
 
 struct ClientInfo
