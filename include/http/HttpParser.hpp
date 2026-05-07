@@ -4,6 +4,10 @@
 #include <iostream>
 #include <sstream>
 #include <map>
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <climits>
 
 struct	HttpRequest {
 	std::string							method;
@@ -19,7 +23,7 @@ class HttpParser {
 		bool	_parseHeaders( const std::string& );
 		bool	_parseHeader( const std::string& );
 
-		void	_splitUri();
+		void	_splitUri( void );
 
 		bool	_bodyComplete() const;
 
@@ -34,10 +38,13 @@ class HttpParser {
 		std::string	_errorMsg;
 
 	public:
-		bool					feed( const char* , size_t ) const;
-		const HttpRequest&		getRequest();
-		void					reset();
-		bool					isComplete() const;
-		bool					hasError() const;
-		const std::string&		getError();
+		bool					feed( const char* , size_t );
+		const HttpRequest&		getRequest( void ) const;
+		void					reset( void );
+		bool					isComplete( void ) const;
+		bool					hasError( void ) const;
+		const std::string&		getError( void ) const;
+
+		HttpParser();
+		~HttpParser();
 };
