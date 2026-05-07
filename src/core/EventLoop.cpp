@@ -1,34 +1,46 @@
 #include "EventLoop.hpp"
 
+volatile sig_atomic_t	g_running = 1;
+
+static void handle_signal(int sig)
+{
+    (void)sig;
+    g_running = 0;
+}
+
 void EventLoop::RunLoop()
 {
 	std::vector<Socket> sockets =  this->_server.m_sockets;
 	int epollFd = epoll_create(this->_maxEvent);
 	struct epoll_event ev, events[this->_maxEvent];
 
+	signal(SIGINT, handle_signal);
 	AddingSockets(sockets, ev, epollFd);
-	while (true)
+	while (g_running)
 	{
 		int event_count = epoll_wait(epollFd, events, this->_maxEvent, -1);
 
+		if (event_count == -1)
+		{
+			if (errno == EINTR)
+				continue;
+			break;
+		}
 		for (int i = 0; i < event_count; i++)
 		{
-			int	newConection = 0;
-
-			for (size_t j = 0; j < sockets.size(); j++)
+			if (this->_listenFds.count(events[i].data.fd))
 			{
-				if (events[i].data.fd == sockets[j].m_fd)
-				{
-					AddingSocketsConection(sockets[j], epollFd);
-					newConection = 1;
-				}
+				Socket*	s = this->_listenFds[events[i].data.fd];
+				AddingSocketsConection(*s, epollFd);
 			}
-			if (!newConection)
+			else
 				ClientResponse(events[i].data.fd);
 		}
 	}
+	close(epollFd);
 	for (size_t i = 0; i < sockets.size(); i++)
 		close(sockets[i].m_fd);
+	std::cout << std::endl << "Ending Server..." << std::endl;
 }
 
 inline bool EventLoop::set_nonblocking(int fd)
@@ -46,13 +58,17 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 		ev.events = EPOLLIN;
 		ev.data.fd = sockets[i].m_fd;
 		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].m_fd, &ev) == -1)
-			throw(EpollException("epoll_ctl in AddingSockets failed."));
+		{
+			std::cerr << "Failed to accept Server # " << i << " (" << sockets[i] << ")" << std::endl;
+			continue;
+		}
+		this->_listenFds[sockets[i].m_fd] = &sockets[i];
 		std::cout << "Server #" << i << " (" << sockets[i]
 		<< ") is running, waiting for connections..." << std::endl;
 	}
 }
 
-void EventLoop::AddingSocketsConection(Socket socket, int epollFd)
+void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 {
 	struct sockaddr_in	client_addr;
 	socklen_t			ctx_len = sizeof(client_addr);
@@ -61,68 +77,59 @@ void EventLoop::AddingSocketsConection(Socket socket, int epollFd)
 	int client_sock = accept(socket.m_fd, (struct sockaddr*)&client_addr, &ctx_len);
 	if (client_sock > 0)
 	{
-		char client_ip[INET_ADDRSTRLEN];
-		inet_ntop(AF_INET, &(client_addr.sin_addr), client_ip, INET_ADDRSTRLEN);
 		if (set_nonblocking(client_sock) == false)
-			throw(EpollException("set_nonblocking fail."));
-
-		ev.events = EPOLLIN | EPOLLET;
-		ev.data.fd = client_sock;
-		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev) == -1)
-			throw(EpollException("epoll_ctl in AddingSocketsConection failed."));
-		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
-	}
-	else
-		throw(EpollException("accept failed in AddingSocketsConection."));
-}
-
-void EventLoop::ClientResponse(int event_fd)
-{
-	char	buffer[1024] = {0};
-	int		bytes_read = read(event_fd, buffer, sizeof(buffer));
-
-	if (bytes_read <= 0)
-	{
-		std::cout << "Client in " << event_fd << " disconnected." << std::endl;
-		close(event_fd);
-	}
-	else
-	{
-		struct sockaddr_in	my_addr;
-		socklen_t			len = sizeof(my_addr);
-
-		if (getsockname(event_fd, (struct sockaddr *)&my_addr, &len) == -1) {
-			throw(EpollException("getsockname failed in line 105."));
+		{
+			std::cerr << "Failing to set client in server " << socket << " (fd=" << client_sock << ") Non Blocking." << std::endl;
+			return ;
 		}
 
-		unsigned char		*ip = (unsigned char *)&my_addr.sin_addr.s_addr;
+		ev.events = EPOLLIN;
+		ev.data.fd = client_sock;
+		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev) == -1)
+		{
+			std::cerr << "epoll_ctl failed to add the client in server " << socket << " (fd=" << client_sock << ")" << std::endl;
+			return ;
+		}
+
+		unsigned char		*ip = (unsigned char *)&client_addr.sin_addr.s_addr;
 		std::stringstream	ss;
 
 		ss << static_cast<int>(ip[0]) << "."
 			<< static_cast<int>(ip[1]) << "."
 			<< static_cast<int>(ip[2]) << "."
 			<< static_cast<int>(ip[3]);
+		ClientInfo	info = {.ip = ss.str(), .port = ntohs(client_addr.sin_port)};
+		this->_activeClients[client_sock] = info;
+		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
+	}
+	else
+		std::cerr << "Refused client in server " << socket << std::endl;
+}
 
-		std::string	ip_str = ss.str();
+void EventLoop::ClientResponse(int event_fd)
+{
+	char	buffer[this->_maxBuffer] = {0};
+	int		bytes_read = read(event_fd, buffer, sizeof(buffer));
 
-
-		// int	port = ntohs(my_addr.sin_port);
-		// std::cout << "Client " << ip_str << ":" << port << " in fd " << event_fd << " says: " << buffer;
-
-		std::string			sbuffer(buffer);
-		std::stringstream	ssbuffer(sbuffer);
-
-		std::string	result;
-		while (getline(ssbuffer, result, '\n')) {
-			std::cout << "Drink it => " << result << std::endl;
+	if (bytes_read <= 0)
+	{
+		_activeClients.erase(event_fd);
+		close(event_fd);
+		std::cout << "Client in " << event_fd << " disconnected." << std::endl;
+	}
+	else
+	{
+		if (_activeClients.count(event_fd))
+		{
+			ClientInfo	&info = _activeClients[event_fd];
+			std::cout << "Client " << info.ip << ":" << info.port << " in fd " << event_fd << " says: " << buffer;
 		}
-
 		std::string response = "Message received!\n";
 		send(event_fd, response.c_str(), response.size(), 0);
 	}
 }
 
-EventLoop::EventLoop(const Server &server) : _maxEvent(32), _server(server)
+EventLoop::EventLoop(const Server &server) : _maxEvent(32), _maxBuffer(1024),_server(server)
 {
 }
 

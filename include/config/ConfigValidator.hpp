@@ -1,8 +1,11 @@
 #ifndef CONFIGVALIDATOR_HPP
 # define CONFIGVALIDATOR_HPP
 # include <Config.hpp>
+# include <ConfigTokenizer.hpp>
+# include <ConfigParser.hpp>
 # include <Error.hpp>
 # include <set>
+# include <fstream>
 # include <sstream>
 # include <cstdlib>
 # include <cctype>
@@ -45,6 +48,8 @@ class ConfigValidator
 							~ConfigValidator();
 		ConfigValidator&	operator=(const ConfigValidator& copy);
 		void				validate() const;
+
+		static Config		setup(const char* conf);
 };
 
 #endif
