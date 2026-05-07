@@ -12,6 +12,8 @@
 #include <cerrno>
 #include <set>
 
+#define MAX_BUFFER 1024
+
 struct ClientInfo
 {
 	std::string ip;
@@ -24,7 +26,6 @@ private:
 	std::map<int, Socket*>		_listenFds;
 	std::map<int, ClientInfo>	_activeClients;
 	const int					_maxEvent;
-	const int					_maxBuffer;
 	const Server				_server;
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
