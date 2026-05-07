@@ -121,15 +121,20 @@ void EventLoop::ClientResponse(int event_fd)
 	{
 		if (_activeClients.count(event_fd))
 		{
-			ClientInfo	&info = _activeClients[event_fd];
-			std::cout << "Client " << info.ip << ":" << info.port << " in fd " << event_fd << " says: " << buffer;
+			// ClientInfo	&info = _activeClients[event_fd];
+			// std::cout << "Client " << info.ip << ":" << info.port << " in fd " << event_fd << " says: " << buffer;
+			m_parser.feed(buffer, bytes_read);
+
+			HttpRequest	req = m_parser.getRequest();
+			std::cout << req.uri << std::endl;
 		}
+
 		std::string response = "Message received!\n";
 		send(event_fd, response.c_str(), response.size(), 0);
 	}
 }
 
-EventLoop::EventLoop(const Server &server) : _maxEvent(32), _server(server)
+EventLoop::EventLoop( const Server &server ) : _maxEvent(32), _server(server)
 {
 }
 
