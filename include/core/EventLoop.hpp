@@ -2,6 +2,7 @@
 
 #include "Server.hpp"
 #include "Error.hpp"
+#include <SignalHandler.hpp>
 
 #include <vector>
 #include <sys/socket.h>
