@@ -2,6 +2,7 @@
 
 #include "Server.hpp"
 #include "Error.hpp"
+#include "HttpParser.hpp"
 
 #include <vector>
 #include <sys/socket.h>
@@ -25,6 +26,7 @@ private:
 	const int					_maxEvent;
 	const int					_maxBuffer;
 	const Server				_server;
+	HttpParser					m_parser;
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
 	void						AddingSocketsConection(Socket& socket, int epollFd);
