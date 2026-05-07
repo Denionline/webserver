@@ -1,13 +1,43 @@
-#include<string>
+#pragma once
+
+#include <string>
+#include <iostream>
+#include <sstream>
+#include <map>
+
+struct	HttpRequest {
+	std::string							method;
+	std::string							uri;
+	std::string							version;
+	std::map<std::string, std::string>	headers;
+	std::string							body;
+};
 
 class HttpParser {
 	private:
-		/* data */
+		bool	_parseRequestLine( const std::string& );
+		bool	_parseHeaders( const std::string& );
+		bool	_parseHeader( const std::string& );
+
+		void	_splitUri();
+
+		bool	_bodyComplete() const;
+
+		enum Stage { REQUEST_LINE, HEADERS, BODY, DONE };
+
+		Stage		_stage;
+		std::string	_buffer;
+		HttpRequest	_request;
+		size_t		_contentLength;
+		bool		_chunked;
+		bool		_error;
+		std::string	_errorMsg;
+
 	public:
-		HttpParser( void );
-		~HttpParser();
-
-		static void	extractRequest( std::string) {
-
-		}
+		bool					feed( const char* , size_t ) const;
+		const HttpRequest&		getRequest();
+		void					reset();
+		bool					isComplete() const;
+		bool					hasError() const;
+		const std::string&		getError();
 };
