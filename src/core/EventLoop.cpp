@@ -13,17 +13,12 @@ void EventLoop::RunLoop()
 
 		for (int i = 0; i < event_count; i++)
 		{
-			int	newConection = 0;
-
-			for (size_t j = 0; j < sockets.size(); j++)
+			if (this->_listenFds.count(events[i].data.fd))
 			{
-				if (events[i].data.fd == sockets[j].m_fd)
-				{
-					AddingSocketsConection(sockets[j], epollFd);
-					newConection = 1;
-				}
+				Socket*	s = this->_listenFds[events[i].data.fd];
+				AddingSocketsConection(*s, epollFd);
 			}
-			if (!newConection)
+			else
 				ClientResponse(events[i].data.fd);
 		}
 	}
@@ -51,12 +46,13 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 			std::cerr << "Failed to accept Server # " << i << " (" << sockets[i] << ")" << std::endl;
 			continue;
 		}
+		this->_listenFds[sockets[i].m_fd] = &sockets[i];
 		std::cout << "Server #" << i << " (" << sockets[i] 
 		<< ") is running, waiting for connections..." << std::endl;
 	}
 }
 
-void EventLoop::AddingSocketsConection(Socket socket, int epollFd)
+void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 {
 	struct sockaddr_in	client_addr;
 	socklen_t			ctx_len = sizeof(client_addr);
