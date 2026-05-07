@@ -54,6 +54,7 @@ Config configTest(char* conf)
 int	main( int argc , char *argv[] ) {
 	(--argc, ++argv);
 
+	(void)argc;
 	
 	Config				config = configTest(*argv);
 	ConfigValidator		validator(config);

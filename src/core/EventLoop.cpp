@@ -27,6 +27,7 @@ void EventLoop::RunLoop()
 				ClientResponse(events[i].data.fd);
 		}
 	}
+	close(epollFd);
 	for (size_t i = 0; i < sockets.size(); i++)
 		close(sockets[i].m_fd);
 }
@@ -81,7 +82,7 @@ void EventLoop::AddingSocketsConection(Socket socket, int epollFd)
 		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
 	}
 	else
-		std::cerr << "Refused clinet (fd=" << client_sock << ") in ser" << std::endl;
+		std::cerr << "Refused client in server " << socket << std::endl;
 }
 
 void EventLoop::ClientResponse(int event_fd)
@@ -99,10 +100,11 @@ void EventLoop::ClientResponse(int event_fd)
 		struct sockaddr_in	my_addr;
 		socklen_t			len = sizeof(my_addr);
 
-		if (getsockname(event_fd, (struct sockaddr *)&my_addr, &len) == -1) {
-			throw(EpollException("getsockname failed in line 105."));
+		if (getsockname(event_fd, (struct sockaddr *)&my_addr, &len) == -1) 
+		{
+			std::cerr << "Failing to get sockname in ClientResponse." << std::endl;
+			return ;
 		}
-
 		unsigned char		*ip = (unsigned char *)&my_addr.sin_addr.s_addr;
 		std::stringstream	ss;
 
