@@ -1,16 +1,31 @@
 #include "EventLoop.hpp"
 
+volatile sig_atomic_t	g_running = 1;
+
+static void handle_signal(int sig)
+{
+    (void)sig;
+    g_running = 0;
+}
+
 void EventLoop::RunLoop()
 {
 	std::vector<Socket> sockets =  this->_server.m_sockets;
 	int epollFd = epoll_create(this->_maxEvent);
 	struct epoll_event ev, events[this->_maxEvent];
 
+	signal(SIGINT, handle_signal);
 	AddingSockets(sockets, ev, epollFd);
-	while (true)
+	while (g_running)
 	{
 		int event_count = epoll_wait(epollFd, events, this->_maxEvent, -1);
-
+		
+		if (event_count == -1)
+		{
+			if (errno == EINTR)
+				continue;
+			break;
+		}
 		for (int i = 0; i < event_count; i++)
 		{
 			if (this->_listenFds.count(events[i].data.fd))
@@ -25,6 +40,7 @@ void EventLoop::RunLoop()
 	close(epollFd);
 	for (size_t i = 0; i < sockets.size(); i++)
 		close(sockets[i].m_fd);
+	std::cout << std::endl << "Ending Server..." << std::endl;
 }
 
 inline bool EventLoop::set_nonblocking(int fd)
@@ -60,21 +76,30 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 
 	int client_sock = accept(socket.m_fd, (struct sockaddr*)&client_addr, &ctx_len);
 	if (client_sock > 0)
-	{
-		char client_ip[INET_ADDRSTRLEN];
-		inet_ntop(AF_INET, &(client_addr.sin_addr), client_ip, INET_ADDRSTRLEN);
+	{		
 		if (set_nonblocking(client_sock) == false)
 		{
 			std::cerr << "Failing to set client in server " << socket << " (fd=" << client_sock << ") Non Blocking." << std::endl;
 			return ;
 		}
-		ev.events = EPOLLIN | EPOLLET;
+
+		ev.events = EPOLLIN;
 		ev.data.fd = client_sock;
 		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev) == -1)
 		{
 			std::cerr << "epoll_ctl failed to add the client in server " << socket << " (fd=" << client_sock << ")" << std::endl;
 			return ;
 		}
+
+		unsigned char		*ip = (unsigned char *)&client_addr.sin_addr.s_addr;
+		std::stringstream	ss;
+		
+		ss << static_cast<int>(ip[0]) << "."
+			<< static_cast<int>(ip[1]) << "."
+			<< static_cast<int>(ip[2]) << "."
+			<< static_cast<int>(ip[3]);
+		ClientInfo	info = {.ip = ss.str(), .port = ntohs(client_addr.sin_port)};
+		this->_activeClients[client_sock] = info;
 		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
 	}
 	else
@@ -83,55 +108,31 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 
 void EventLoop::ClientResponse(int event_fd)
 {
-	char	buffer[1024] = {0};
+	char	buffer[this->_maxBuffer] = {0};
 	int		bytes_read = read(event_fd, buffer, sizeof(buffer));
 
 	if (bytes_read <= 0)
 	{
-		std::cout << "Client in " << event_fd << " disconnected." << std::endl;
+		_activeClients.erase(event_fd);
 		close(event_fd);
+		std::cout << "Client in " << event_fd << " disconnected." << std::endl;
 	}
 	else
 	{
-		struct sockaddr_in	my_addr;
-		socklen_t			len = sizeof(my_addr);
-
-		if (getsockname(event_fd, (struct sockaddr *)&my_addr, &len) == -1) 
+		if (_activeClients.count(event_fd))
 		{
-			std::cerr << "Failing to get sockname in ClientResponse." << std::endl;
-			return ;
+			ClientInfo	&info = _activeClients[event_fd];
+			std::cout << "Client " << info.ip << ":" << info.port << " in fd " << event_fd << " says: " << buffer;
 		}
-		unsigned char		*ip = (unsigned char *)&my_addr.sin_addr.s_addr;
-		std::stringstream	ss;
-
-		ss << static_cast<int>(ip[0]) << "."
-			<< static_cast<int>(ip[1]) << "."
-			<< static_cast<int>(ip[2]) << "."
-			<< static_cast<int>(ip[3]);
-
-		std::string	ip_str = ss.str();
-
-		int	port = ntohs(my_addr.sin_port);
-		std::cout << "Client " << ip_str << ":" << port << " in fd " << event_fd << " says: " << buffer;
 		std::string response = "Message received!\n";
 		send(event_fd, response.c_str(), response.size(), 0);
 	}
 }
 
-EventLoop::EventLoop(const Server &server) : _maxEvent(32), _server(server), _connectedServers(0)
+EventLoop::EventLoop(const Server &server) : _maxEvent(32), _maxBuffer(1024),_server(server)
 {
 }
 
 EventLoop::~EventLoop()
 {
-}
-
-inline int EventLoop::getConnectedServers() const
-{
-	return (this->_connectedServers);
-}
-
-inline void EventLoop::setConnectedServers(int newValue)
-{
-	this->_connectedServers = newValue;
 }
