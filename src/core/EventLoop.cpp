@@ -108,7 +108,7 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 
 void EventLoop::ClientResponse(int event_fd)
 {
-	char	buffer[this->_maxBuffer] = {0};
+	char	buffer[MAX_BUFFER] = {0};
 	int		bytes_read = read(event_fd, buffer, sizeof(buffer));
 
 	if (bytes_read <= 0)
@@ -129,7 +129,7 @@ void EventLoop::ClientResponse(int event_fd)
 	}
 }
 
-EventLoop::EventLoop(const Server &server) : _maxEvent(32), _maxBuffer(1024),_server(server)
+EventLoop::EventLoop(const Server &server) : _maxEvent(32), _server(server)
 {
 }
 
