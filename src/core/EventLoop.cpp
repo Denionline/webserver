@@ -1,12 +1,6 @@
 #include "EventLoop.hpp"
 
-volatile sig_atomic_t	g_running = 1;
-
-static void handle_signal(int sig)
-{
-    (void)sig;
-    g_running = 0;
-}
+volatile sig_atomic_t SignalHandler::_running = 1;
 
 void EventLoop::RunLoop()
 {
@@ -14,9 +8,9 @@ void EventLoop::RunLoop()
 	int epollFd = epoll_create(this->_maxEvent);
 	struct epoll_event ev, events[this->_maxEvent];
 
-	signal(SIGINT, handle_signal);
+	signal(SIGINT, SignalHandler::handleSignal);
 	AddingSockets(sockets, ev, epollFd);
-	while (g_running)
+	while (SignalHandler::isRunning())
 	{
 		int event_count = epoll_wait(epollFd, events, this->_maxEvent, -1);
 		
