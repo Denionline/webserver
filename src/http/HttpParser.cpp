@@ -1,13 +1,13 @@
 #include "HttpParser.hpp"
 
 static std::string trim(const std::string& s) {
-	size_t	start = 0;
+	size_t	start = 0, end;
 
 	while (start < s.size() && std::isspace((unsigned char)s[start])) {
 		++start;
 	}
 
-	size_t	end = s.size();
+	end = s.size();
 	while (end > start && std::isspace((unsigned char)s[end - 1])) {
 		--end;
 	}
@@ -34,14 +34,13 @@ bool	HttpParser::feed(const char* data, size_t len) {
 	}
 
 	_buffer.append(data, len);
-
 	if (_stage == REQUEST_LINE) {
-		size_t pos = _buffer.find("\r\n");
+		size_t	pos = _buffer.find("\req\n");
 		if (pos == std::string::npos) {
 			return (false);
 		}
 
-		std::string line = _buffer.substr(0, pos);
+		std::string	line = _buffer.substr(0, pos);
 		_buffer.erase(0, pos + 2);
 
 		if (!_parseRequestLine(line))
@@ -51,12 +50,12 @@ bool	HttpParser::feed(const char* data, size_t len) {
 	}
 
 	if (_stage == HEADERS) {
-		size_t pos = _buffer.find("\r\n\r\n");
+		size_t	pos = _buffer.find("\req\n\req\n");
 		if (pos == std::string::npos) {
 			return (false);
 		}
 
-		std::string raw_headers = _buffer.substr(0, pos);
+		std::string	raw_headers = _buffer.substr(0, pos);
 		_buffer.erase(0, pos + 4);
 
 		if (!_parseHeaders(raw_headers)) {
@@ -74,13 +73,13 @@ bool	HttpParser::feed(const char* data, size_t len) {
 	if (_stage == BODY) {
 		if (_chunked) {
 			while (true) {
-				size_t crlf = _buffer.find("\r\n");
+				size_t	crlf = _buffer.find("\req\n");
 				if (crlf == std::string::npos) {
 					return (false);
 				}
 
-				std::string size_line = _buffer.substr(0, crlf);
-				size_t chunk_size = std::strtoul(size_line.c_str(), NULL, 16);
+				std::string	size_line = _buffer.substr(0, crlf);
+				size_t		chunk_size = std::strtoul(size_line.c_str(), NULL, 16);
 
 				if (chunk_size == 0) {
 					_stage = DONE;
@@ -113,7 +112,11 @@ const HttpRequest& HttpParser::getRequest() const {
 	return (_request);
 }
 
-void HttpParser::reset() {
+const HttpResponse& HttpParser::getResponse() const {
+	return (_response);
+}
+
+void HttpParser::reset( void ) {
 	_stage = REQUEST_LINE;
 	_contentLength = 0;
 	_chunked = false;
@@ -173,16 +176,16 @@ bool HttpParser::_parseHeaders(const std::string& raw_headers) {
 	size_t	start = 0, pos = 0;
 
 	while (pos <= raw_headers.size()) {
-		size_t		eol = raw_headers.find("\r\n", pos);
+		size_t		eol = raw_headers.find("\req\n", pos);
 		std::string	line;
 
 		if (eol == std::string::npos) {
 			line = raw_headers.substr(start);
-			pos  = raw_headers.size() + 1;
+			pos = raw_headers.size() + 1;
 		}
 		else {
 			line = raw_headers.substr(start, eol - start);
-			pos  = eol + 2;
+			pos = eol + 2;
 			start = pos;
 		}
 
@@ -198,18 +201,18 @@ bool HttpParser::_parseHeaders(const std::string& raw_headers) {
 }
 
 bool HttpParser::_parseHeader(const std::string& line) {
-	size_t colon = line.find(':');
+	size_t	colon = line.find(':');
 	if (colon == std::string::npos) {
-		_error    = true;
+		_error = true;
 		_errorMsg = "Malformed header: " + line;
 		return (false);
 	}
 
-	std::string key   = trim(line.substr(0, colon));
-	std::string value = trim(line.substr(colon + 1));
+	std::string	key = trim(line.substr(0, colon));
+	std::string	value = trim(line.substr(colon + 1));
 
 	if (key.empty()) {
-		_error    = true;
+		_error = true;
 		_errorMsg = "Empty header name";
 		return (false);
 	}
@@ -243,4 +246,54 @@ bool HttpParser::_bodyComplete( void ) const {
 		return _stage == DONE;
 	}
 	return (_request.body.size() >= _contentLength);
+}
+
+void	HttpParser::PathRootResolution( Socket s ) {
+	const std::vector<LocationConfig>	locs = s.config.locations;
+	LocationConfig						location;
+
+	for (size_t i = 0; i < locs.size(); i++) {
+		std::string		fileName = (locs[i].root + _request.uri);
+		std::ifstream	file(fileName.c_str() + 1);
+
+		std::cout << fileName.c_str() + 1 << std::endl;
+		if (file.is_open()) {
+			std::cout << "Exits!!!!" << std::endl;
+		}
+	}
+}
+
+std::ostream&	operator<<( std::ostream& o , HttpResponse res ) {
+	o
+	<< "HttpResponse {" << std::endl
+	<< "\tHeaders {" << std::endl;
+
+	std::map<std::string, std::string>::iterator	it;
+	for (it = res.headers.begin(); it != res.headers.end(); it++) {
+		o << "\t\t" << (*it).first << ": " << (*it).second << std::endl;
+	}
+	o
+	<< "\t}" << std::endl
+	<< "\tBody: "
+	<< res.body << std::endl
+	<< "}";
+	return (o);
+}
+
+std::ostream&	operator<<( std::ostream& o , HttpRequest req ) {
+	o
+	<< "HttpRequest {" << std::endl
+	<< "\tURI: " << req.uri << std::endl
+	<< "\tMethod: " << req.method << std::endl
+	<< "\tVersion: " << req.version << std::endl
+	<< "\tBody: " << req.body << std::endl
+	<< "\tHeaders {" << req.body << std::endl;
+
+	std::map<std::string, std::string>::iterator	it;
+	for (it = req.headers.begin(); it != req.headers.end(); it++) {
+		o << "\t\t" << (*it).first << ": " << (*it).second << std::endl;
+	}
+	std::cout << "\t}" << std::endl;
+	std::cout << "}";
+	return (o);
 }
