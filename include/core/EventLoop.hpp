@@ -28,7 +28,9 @@ private:
 	std::map<int, ClientInfo>	_activeClients;
 	const int					_maxEvent;
 	const Server				_server;
-	HttpParser					m_parser;
+	HttpParser					_parser;
+	Socket						_socket;
+
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
 	void						AddingSocketsConection(Socket& socket, int epollFd);

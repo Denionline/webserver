@@ -74,6 +74,7 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 	socklen_t			ctx_len = sizeof(client_addr);
 	struct epoll_event ev;
 
+	_socket = socket;
 	int client_sock = accept(socket.fd, (struct sockaddr*)&client_addr, &ctx_len);
 	if (client_sock > 0)
 	{
@@ -121,17 +122,17 @@ void EventLoop::ClientResponse(int event_fd)
 	{
 		if (_activeClients.count(event_fd))
 		{
-			// ClientInfo	&info = _activeClients[event_fd];
-			// std::cout << "Client " << info.ip << ":" << info.port << " in fd " << event_fd << " says: " << buffer;
+			_parser.reset();
 
-			m_parser.reset();
-
-			m_parser.feed(buffer, bytes_read);
-			HttpRequest	req = m_parser.getRequest();
+			_parser.feed(buffer, bytes_read);
+			_parser.PathRootResolution(_socket);
+			HttpRequest	req = _parser.getRequest();
 
 			std::cout << req << std::endl;
 		}
 
+		HttpResponse	res = _parser.getResponse();
+		std::cout << res << std::endl;
 		std::string response = "Message received!\n";
 		send(event_fd, response.c_str(), response.size(), 0);
 	}
