@@ -10,7 +10,7 @@ static void handle_signal(int sig)
 
 void EventLoop::RunLoop()
 {
-	std::vector<Socket> sockets =  this->_server.m_sockets;
+	std::vector<Socket> sockets =  this->_server.sockets;
 	int epollFd = epoll_create(this->_maxEvent);
 	struct epoll_event ev, events[this->_maxEvent];
 
@@ -39,7 +39,7 @@ void EventLoop::RunLoop()
 	}
 	close(epollFd);
 	for (size_t i = 0; i < sockets.size(); i++)
-		close(sockets[i].m_fd);
+		close(sockets[i].fd);
 	std::cout << std::endl << "Ending Server..." << std::endl;
 }
 
@@ -56,13 +56,13 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 	for (size_t i = 0; i < sockets.size(); i++)
 	{
 		ev.events = EPOLLIN;
-		ev.data.fd = sockets[i].m_fd;
-		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].m_fd, &ev) == -1)
+		ev.data.fd = sockets[i].fd;
+		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].fd, &ev) == -1)
 		{
 			std::cerr << "Failed to accept Server # " << i << " (" << sockets[i] << ")" << std::endl;
 			continue;
 		}
-		this->_listenFds[sockets[i].m_fd] = &sockets[i];
+		this->_listenFds[sockets[i].fd] = &sockets[i];
 		std::cout << "Server #" << i << " (" << sockets[i]
 		<< ") is running, waiting for connections..." << std::endl;
 	}
@@ -74,7 +74,7 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 	socklen_t			ctx_len = sizeof(client_addr);
 	struct epoll_event ev;
 
-	int client_sock = accept(socket.m_fd, (struct sockaddr*)&client_addr, &ctx_len);
+	int client_sock = accept(socket.fd, (struct sockaddr*)&client_addr, &ctx_len);
 	if (client_sock > 0)
 	{
 		if (set_nonblocking(client_sock) == false)
@@ -123,10 +123,13 @@ void EventLoop::ClientResponse(int event_fd)
 		{
 			// ClientInfo	&info = _activeClients[event_fd];
 			// std::cout << "Client " << info.ip << ":" << info.port << " in fd " << event_fd << " says: " << buffer;
-			m_parser.feed(buffer, bytes_read);
 
+			m_parser.reset();
+
+			m_parser.feed(buffer, bytes_read);
 			HttpRequest	req = m_parser.getRequest();
-			std::cout << req.uri << std::endl;
+
+			std::cout << req << std::endl;
 		}
 
 		std::string response = "Message received!\n";
