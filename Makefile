@@ -62,6 +62,8 @@ FILES				+= EventLoop
 FILES				+= ConfigValidator
 # Http
 FILES				+= HttpParser
+FILES				+= HttpRequest
+FILES				+= HttpResponse
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))
 OBJS				= $(addprefix $(BUILD_PATH), $(addsuffix .o, $(FILES)))
