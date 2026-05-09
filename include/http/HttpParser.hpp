@@ -7,6 +7,11 @@
 #include <cctype>
 #include <cstdlib>
 #include <climits>
+#include <fstream>
+#include <sstream>
+#include <sys/stat.h>
+#include <cstdlib>
+#include <climits>
 
 class HttpParser {
 	public:
