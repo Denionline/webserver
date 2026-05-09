@@ -3,6 +3,7 @@
 #include "HttpRequest.hpp"
 
 #include <string>
+#include <sstream>
 #include <map>
 
 class HttpResponse {

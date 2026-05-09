@@ -1,114 +1,82 @@
 #include "HttpResponse.hpp"
-#include <sstream>
 
-// ─────────────────────────────────────────────
-//  Lifecycle
-// ─────────────────────────────────────────────
-
-HttpResponse::HttpResponse()
-	: _statusCode(200)
-	, _reasonPhrase("OK")
+HttpResponse::HttpResponse( void ):
+	_statusCode(200),
+	_reasonPhrase("OK")
 {
 	_headers["Content-Type"] = "text/html";
-	_headers["Connection"]   = "keep-alive";
+	_headers["Connection"] = "keep-alive";
 }
 
-HttpResponse::~HttpResponse() {}
+HttpResponse::~HttpResponse()
+{}
 
-// ─────────────────────────────────────────────
-//  Setters
-// ─────────────────────────────────────────────
-
-void HttpResponse::setStatus(int code, const std::string& reason)
-{
-	_statusCode   = code;
+void	HttpResponse::setStatus(int code, const std::string& reason) {
+	_statusCode = code;
 	_reasonPhrase = reason;
 }
 
-void HttpResponse::setHeader(const std::string& key, const std::string& value)
-{
+void	HttpResponse::setHeader(const std::string& key, const std::string& value) {
 	_headers[key] = value;
 }
 
-void HttpResponse::setBody(const std::string& body)
-{
+void	HttpResponse::setBody(const std::string& body) {
 	_body = body;
 
-	// Always keep Content-Length in sync with the actual body size
-	std::ostringstream ss;
+	std::ostringstream	ss;
 	ss << _body.size();
 	_headers["Content-Length"] = ss.str();
 }
 
-void HttpResponse::setBody(const std::string& body, const std::string& content_type)
-{
+void	HttpResponse::setBody( const std::string& body, const std::string& content_type ) {
 	_headers["Content-Type"] = content_type;
-	setBody(body);  // delegates to the single-arg version to set Content-Length
+	setBody(body);
 }
 
-// ─────────────────────────────────────────────
-//  Getters
-// ─────────────────────────────────────────────
-
-int HttpResponse::getStatusCode() const
-{
-	return _statusCode;
+int	HttpResponse::getStatusCode( void ) const {
+	return (_statusCode);
 }
 
-const std::string& HttpResponse::getReasonPhrase() const
-{
-	return _reasonPhrase;
+const std::string&	HttpResponse::getReasonPhrase( void ) const {
+	return (_reasonPhrase);
 }
 
-const std::string& HttpResponse::getBody() const
-{
-	return _body;
+const std::string& HttpResponse::getBody( void ) const {
+	return (_body);
 }
 
-const std::map<std::string, std::string>& HttpResponse::getHeaders() const
-{
-	return _headers;
+const std::map<std::string, std::string>&	HttpResponse::getHeaders( void ) const {
+	return (_headers);
 }
 
-std::string HttpResponse::getHeader(const std::string& key) const
-{
-	std::map<std::string, std::string>::const_iterator it = _headers.find(key);
-	if (it == _headers.end())
-		return "";
-	return it->second;
+std::string HttpResponse::getHeader( const std::string& key ) const {
+	std::map<std::string, std::string>::const_iterator	it = _headers.find(key);
+	if (it == _headers.end()) {
+		return ("");
+	}
+	return (it->second);
 }
 
-// ─────────────────────────────────────────────
-//  Serializer
-// ─────────────────────────────────────────────
+std::string	HttpResponse::serialize() const {
+	std::ostringstream	raw;
 
-std::string HttpResponse::serialize() const
-{
-	std::ostringstream raw;
-
-	// Status line
 	raw << "HTTP/1.1 " << _statusCode << " " << _reasonPhrase << "\r\n";
 
-	// Headers
-	std::map<std::string, std::string>::const_iterator it;
-	for (it = _headers.begin(); it != _headers.end(); ++it)
+	std::map<std::string, std::string>::const_iterator	it;
+	for (it = _headers.begin(); it != _headers.end(); ++it) {
 		raw << it->first << ": " << it->second << "\r\n";
+	}
 
-	// Blank line separating headers from body
-	raw << "\r\n";
+	raw << "\r\n" << _body;
 
-	// Body
-	raw << _body;
-
-	return raw.str();
+	return (raw.str());
 }
 
-void HttpResponse::clear()
-{
-	_statusCode   = 200;
+void HttpResponse::clear() {
+	_statusCode = 200;
 	_reasonPhrase = "OK";
 	_headers.clear();
 	_body.clear();
 	_headers["Content-Type"] = "text/html";
-	_headers["Connection"]   = "keep-alive";
+	_headers["Connection"] = "keep-alive";
 }
