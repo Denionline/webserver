@@ -349,58 +349,54 @@ static HttpResponse _makeError(int code, const std::string& reason) {
 }
 
 HttpResponse	HttpParser::build_response( const HttpRequest& req ) {
-	// ── GET ───────────────────────────────────
-	if (req.getMethod() == "GET")
-	{
-		std::string path = resolve_path(req.getPath());
+	if (req.getMethod() == "GET") {
+		std::string	path = resolve_path(req.getPath());
 
-		if (path.empty())
-			return _makeError(403, "Forbidden");
-
-		struct stat st;
-
-		// Directory → try index.html inside it
-		if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode))
-		{
-			std::string index = path + "/index.html";
-			if (stat(index.c_str(), &st) == 0)
-				path = index;
-			else
-				return _makeError(403, "Forbidden");
+		if (path.empty()) {
+			return (_makeError(403, "Forbidden"));
 		}
 
-		if (stat(path.c_str(), &st) != 0)
-			return _makeError(404, "Not Found");
+		struct stat	st;
 
-		return serve_file(path);
+		if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+			std::string	index = path + "/index.html";
+			if (stat(index.c_str(), &st) == 0) {
+				path = index;
+			}
+			else {
+				return (_makeError(403, "Forbidden"));
+			}
+		}
+
+		if (stat(path.c_str(), &st) != 0) {
+			return (_makeError(404, "Not Found"));
+		}
+
+		return (serve_file(path));
 	}
 
-	// ── POST ──────────────────────────────────
-	if (req.getMethod() == "POST")
-	{
-		// Placeholder — wire in your CGI / upload handler here
+	if (req.getMethod() == "POST") {
 		(void)req;
-		return _makeError(501, "Not Implemented");
+		return (_makeError(501, "Not Implemented"));
 	}
 
-	// ── DELETE ────────────────────────────────
-	if (req.getMethod() == "DELETE")
-	{
-		std::string path = resolve_path(req.getPath());
+	if (req.getMethod() == "DELETE") {
+		std::string	path = resolve_path(req.getPath());
 
-		if (path.empty())
-			return _makeError(403, "Forbidden");
+		if (path.empty()) {
+			return (_makeError(403, "Forbidden"));
+		}
 
-		if (std::remove(path.c_str()) != 0)
-			return _makeError(404, "Not Found");
+		if (std::remove(path.c_str()) != 0) {
+			return (_makeError(404, "Not Found"));
+		}
 
-		HttpResponse res;
+		HttpResponse	res;
 		res.setStatus(204, "No Content");
-		return res;
+		return (res);
 	}
 
-	// ── Unknown method ────────────────────────
-	HttpResponse res = _makeError(405, "Method Not Allowed");
+	HttpResponse	res = _makeError(405, "Method Not Allowed");
 	res.setHeader("Allow", "GET, POST, DELETE");
-	return res;
+	return (res);
 }
