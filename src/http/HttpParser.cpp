@@ -35,7 +35,7 @@ bool	HttpParser::feed(const char* data, size_t len) {
 
 	_buffer.append(data, len);
 	if (_stage == REQUEST_LINE) {
-		size_t	pos = _buffer.find("\req\n");
+		size_t	pos = _buffer.find("\r\n");
 		if (pos == std::string::npos) {
 			return (false);
 		}
@@ -50,7 +50,7 @@ bool	HttpParser::feed(const char* data, size_t len) {
 	}
 
 	if (_stage == HEADERS) {
-		size_t	pos = _buffer.find("\req\n\req\n");
+		size_t	pos = _buffer.find("\r\n\r\n");
 		if (pos == std::string::npos) {
 			return (false);
 		}
@@ -73,7 +73,7 @@ bool	HttpParser::feed(const char* data, size_t len) {
 	if (_stage == BODY) {
 		if (_chunked) {
 			while (true) {
-				size_t	crlf = _buffer.find("\req\n");
+				size_t	crlf = _buffer.find("\r\n");
 				if (crlf == std::string::npos) {
 					return (false);
 				}
@@ -123,6 +123,7 @@ void HttpParser::reset( void ) {
 	_error = false;
 	_errorMsg.clear();
 	_request = HttpRequest();
+	_response = HttpResponse();
 }
 
 bool HttpParser::isComplete() const {
@@ -176,7 +177,7 @@ bool HttpParser::_parseHeaders(const std::string& raw_headers) {
 	size_t	start = 0, pos = 0;
 
 	while (pos <= raw_headers.size()) {
-		size_t		eol = raw_headers.find("\req\n", pos);
+		size_t		eol = raw_headers.find("\r\n", pos);
 		std::string	line;
 
 		if (eol == std::string::npos) {
@@ -256,8 +257,12 @@ void	HttpParser::PathRootResolution( Socket s ) {
 		std::string		fileName = (locs[i].root + _request.uri);
 		std::ifstream	file(fileName.c_str() + 1);
 
-		std::cout << fileName.c_str() + 1 << std::endl;
+		// std::cout << fileName.c_str() + 1 << std::endl;
 		if (file.is_open()) {
+			std::string	result;
+			while (getline(file, result)){
+				_response.body += result;
+			}
 			std::cout << "Exits!!!!" << std::endl;
 		}
 	}
