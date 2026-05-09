@@ -4,8 +4,8 @@ volatile sig_atomic_t	g_running = 1;
 
 static void handle_signal(int sig)
 {
-    (void)sig;
-    g_running = 0;
+	(void)sig;
+	g_running = 0;
 }
 
 void EventLoop::RunLoop()
@@ -109,33 +109,77 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 
 void EventLoop::ClientResponse(int event_fd)
 {
-	char	buffer[MAX_BUFFER] = {0};
-	int		bytes_read = read(event_fd, buffer, sizeof(buffer));
+	char    buffer[MAX_BUFFER] = {0};
+	int     bytes_read = read(event_fd, buffer, sizeof(buffer));
 
 	if (bytes_read <= 0)
 	{
 		_activeClients.erase(event_fd);
 		close(event_fd);
 		std::cout << "Client in " << event_fd << " disconnected." << std::endl;
+		return;
 	}
-	else
+
+	// Feed raw bytes into the parser
+	_parser.feed(buffer, bytes_read);
+
+	// Not enough data yet — wait for the next epoll event
+	if (!_parser.isComplete())
+		return;
+
+	// Bad request — send 400 and close
+	if (_parser.hasError())
 	{
-		if (_activeClients.count(event_fd))
-		{
-			_parser.reset();
+		HttpResponse res;
+		res.setStatus(400, "Bad Request");
+		res.setBody("<html><body><h1>400 Bad Request</h1><p>"
+					+ _parser.getError()
+					+ "</p></body></html>", "text/html");
 
-			_parser.feed(buffer, bytes_read);
-			_parser.PathRootResolution(_socket);
-			HttpRequest	req = _parser.getRequest();
+		std::string raw = res.serialize();
+		send(event_fd, raw.c_str(), raw.size(), 0);
 
-			std::cout << req << std::endl;
-		}
-
-		HttpResponse	res = _parser.getResponse();
-		std::cout << res << std::endl;
-		std::string response = "Message received!\n";
-		send(event_fd, response.c_str(), response.size(), 0);
+		_activeClients.erase(event_fd);
+		close(event_fd);
+		return;
 	}
+
+	// Build the response from the parsed request
+	const HttpRequest& req = _parser.getRequest();
+	HttpResponse       res = _parser.build_response(req);
+	std::string        raw = res.serialize();
+
+	// Send — loop in case send() doesn't flush everything at once
+	size_t      total = 0;
+	const char* data  = raw.c_str();
+	size_t      len   = raw.size();
+
+	while (total < len)
+	{
+		ssize_t sent = send(event_fd, data + total, len - total, 0);
+		if (sent < 0)
+		{
+			close(event_fd);
+			_activeClients.erase(event_fd);
+			return;
+		}
+		total += static_cast<size_t>(sent);
+	}
+
+	// Check connection header to decide whether to keep alive or close
+	std::string connection = req.getHeader("connection");
+	bool keep_alive = (req.getVersion() == "HTTP/1.1" && connection != "close")
+				   || (req.getVersion() == "HTTP/1.0" && connection == "keep-alive");
+
+	if (!keep_alive)
+	{
+		_activeClients.erase(event_fd);
+		close(event_fd);
+		return;
+	}
+
+	// Keep-alive: reset parser for the next request on this connection
+	_parser.reset();
 }
 
 EventLoop::EventLoop( const Server &server ) : _maxEvent(32), _server(server)

@@ -34,6 +34,7 @@ private:
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
 	void						AddingSocketsConection(Socket& socket, int epollFd);
+
 	void						ClientResponse(int event_fd);
 
 public:
