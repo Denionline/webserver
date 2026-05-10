@@ -2,6 +2,7 @@
 
 #include "Server.hpp"
 #include "Error.hpp"
+#include <Connection.hpp>
 #include <SignalHandler.hpp>
 
 #include <vector>
@@ -11,9 +12,12 @@
 #include <sstream>
 #include <csignal>
 #include <cerrno>
+#include <cstring>
+#include <ctime>
 #include <set>
 
 #define MAX_BUFFER 1024
+#define TIMEOUT_SECONDS 30
 
 struct ClientInfo
 {
@@ -26,15 +30,20 @@ class EventLoop
 private:
 	std::map<int, Socket*>		_listenFds;
 	std::map<int, ClientInfo>	_activeClients;
+	const Config&				_cfg;
 	const int					_maxEvent;
 	const Server				_server;
+	std::map<int, Connection*>	_connections;
+
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
 	void						AddingSocketsConection(Socket& socket, int epollFd);
-	void						ClientResponse(int event_fd);
+	void						dispatchClient(int fd, unsigned int events, int epollFd);
+	void						closeConnection(int fd, int epollFd);
+	void						checkTimeouts(int epollFd);
 
 public:
-	EventLoop(const Server& server);
+	EventLoop(const Server& server, const Config& cfg);
 	~EventLoop();
 
 	void	RunLoop();
