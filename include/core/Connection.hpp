@@ -1,5 +1,5 @@
-#ifndef CONNECTION_HPP
-# define CONNECTION_HPP
+#pragma once
+
 # include <Config.hpp>
 # include <Error.hpp>
 # include <ctime>
@@ -74,5 +74,3 @@ class Connection
 		void					doProcess(const Config& cfg);
 		void					doWrite();
 };
-
-#endif
