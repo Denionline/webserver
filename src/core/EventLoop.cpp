@@ -1,24 +1,22 @@
 #include "EventLoop.hpp"
 
-volatile sig_atomic_t	g_running = 1;
-
-static void handle_signal(int sig)
-{
-	(void)sig;
-	g_running = 0;
-}
+volatile sig_atomic_t SignalHandler::_running = 1;
 
 void EventLoop::RunLoop()
 {
 	std::vector<Socket> sockets =  this->_server.sockets;
 	int epollFd = epoll_create(this->_maxEvent);
+
+	if (epollFd == -1)
+		throw EpollException(std::string("epoll_create failed: ") + std::strerror(errno));
+
 	struct epoll_event ev, events[this->_maxEvent];
 
-	signal(SIGINT, handle_signal);
+	signal(SIGINT, SignalHandler::handleSignal);
 	AddingSockets(sockets, ev, epollFd);
-	while (g_running)
+	while (SignalHandler::isRunning())
 	{
-		int event_count = epoll_wait(epollFd, events, this->_maxEvent, -1);
+		int event_count = epoll_wait(epollFd, events, this->_maxEvent, 1000);
 
 		if (event_count == -1)
 		{
@@ -34,8 +32,9 @@ void EventLoop::RunLoop()
 				AddingSocketsConection(*s, epollFd);
 			}
 			else
-				ClientResponse(events[i].data.fd);
+				dispatchClient(events[i].data.fd, events[i].events, epollFd);
 		}
+		checkTimeouts(epollFd);
 	}
 	close(epollFd);
 	for (size_t i = 0; i < sockets.size(); i++)
@@ -74,8 +73,8 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 	socklen_t			ctx_len = sizeof(client_addr);
 	struct epoll_event ev;
 
-	_socket = socket;
-	int client_sock = accept(socket.fd, (struct sockaddr*)&client_addr, &ctx_len);
+	int client_sock = accept(socket.m_fd, (struct sockaddr*)&client_addr, &ctx_len);
+
 	if (client_sock > 0)
 	{
 		if (set_nonblocking(client_sock) == false)
@@ -84,11 +83,29 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 			return ;
 		}
 
-		ev.events = EPOLLIN;
+		ev.events = EPOLLIN | EPOLLOUT;
 		ev.data.fd = client_sock;
 		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, client_sock, &ev) == -1)
 		{
 			std::cerr << "epoll_ctl failed to add the client in server " << socket << " (fd=" << client_sock << ")" << std::endl;
+			close(client_sock);
+			return ;
+		}
+
+		const ServerConfig* srv_cfg = NULL;
+
+		for (size_t si = 0; si < _cfg.servers.size(); ++si)
+		{
+			if (_cfg.servers[si].host == socket.m_host && _cfg.servers[si].port == socket.m_port)
+			{
+				srv_cfg = &_cfg.servers[si];
+				break ;
+			}
+		}
+		if (!srv_cfg)
+		{
+			std::cerr << "No ServerConfig found for " << socket << std::endl;
+			close(client_sock);
 			return ;
 		}
 
@@ -101,91 +118,81 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 			<< static_cast<int>(ip[3]);
 		ClientInfo	info = {.ip = ss.str(), .port = ntohs(client_addr.sin_port)};
 		this->_activeClients[client_sock] = info;
+		_connections[client_sock] = new Connection(client_sock, *srv_cfg);
 		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
 	}
 	else
 		std::cerr << "Refused client in server " << socket << std::endl;
 }
 
-void EventLoop::ClientResponse(int event_fd)
+void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 {
-	char    buffer[MAX_BUFFER] = {0};
-	int     bytes_read = read(event_fd, buffer, sizeof(buffer));
+	std::map<int, Connection*>::iterator	it = _connections.find(fd);
 
-	if (bytes_read <= 0)
+	if (it == _connections.end())
+		return ;
+
+	Connection*								conn = it->second;
+
+	if (conn->getState() == STATE_READING && (events & EPOLLIN))
 	{
-		_activeClients.erase(event_fd);
-		close(event_fd);
-		std::cout << "Client in " << event_fd << " disconnected." << std::endl;
-		return;
+		conn->doRead();
+		if (conn->getState() == STATE_PROCESSING)
+			conn->doProcess(_cfg);
+		if (conn->getState() == STATE_WRITING && (events & EPOLLOUT))
+			conn->doWrite();
 	}
+	else if (conn->getState() == STATE_WRITING && (events & EPOLLOUT))
+		conn->doWrite();
+	if (conn->getState() == STATE_DISCONNECTING)
+		closeConnection(fd, epollFd);
+}
 
-	// Feed raw bytes into the parser
-	_parser.feed(buffer, bytes_read);
+void EventLoop::closeConnection(int fd, int epollFd)
+{
+	epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
+	close(fd);
 
-	// Not enough data yet — wait for the next epoll event
-	if (!_parser.isComplete())
-		return;
+	std::map<int, Connection*>::iterator	it = _connections.find(fd);
 
-	// Bad request — send 400 and close
-	if (_parser.hasError())
+	if (it != _connections.end())
 	{
-		HttpResponse res;
-		res.setStatus(400, "Bad Request");
-		res.setBody("<html><body><h1>400 Bad Request</h1><p>"
-					+ _parser.getError()
-					+ "</p></body></html>", "text/html");
-
-		std::string raw = res.serialize();
-		send(event_fd, raw.c_str(), raw.size(), 0);
-
-		_activeClients.erase(event_fd);
-		close(event_fd);
-		return;
+		delete it->second;
+		_connections.erase(it);
 	}
-
-	// Build the response from the parsed request
-	const HttpRequest& req = _parser.getRequest();
-	HttpResponse       res = _parser.build_response(req);
-	std::string        raw = res.serialize();
-
-	// Send — loop in case send() doesn't flush everything at once
-	size_t      total = 0;
-	const char* data  = raw.c_str();
-	size_t      len   = raw.size();
-
-	while (total < len)
+	if (_activeClients.count(fd))
 	{
-		ssize_t sent = send(event_fd, data + total, len - total, 0);
-		if (sent < 0)
+		ClientInfo&		info = _activeClients[fd];
+
+		std::cout << "Client " << info.ip << ":" << info.port << " (fd=" << fd << ") disconnected." << std::endl;
+		_activeClients.erase(fd);
+	}
+}
+
+void EventLoop::checkTimeouts(int epollFd)
+{
+	time_t									now = std::time(NULL);
+	std::vector<int>						toClose;
+	std::map<int, Connection*>::iterator	it;
+
+	for (it = _connections.begin(); it != _connections.end(); ++it)
+	{
+		if (it->second->isTimedOut(now, TIMEOUT_SECONDS))
 		{
-			close(event_fd);
-			_activeClients.erase(event_fd);
-			return;
+			std::cout << "Client fd=" << it->first << " timed out after " << TIMEOUT_SECONDS << "s." << std::endl;
+			toClose.push_back(it->first);
 		}
-		total += static_cast<size_t>(sent);
 	}
-
-	// Check connection header to decide whether to keep alive or close
-	std::string connection = req.getHeader("connection");
-	bool keep_alive = (req.getVersion() == "HTTP/1.1" && connection != "close")
-				   || (req.getVersion() == "HTTP/1.0" && connection == "keep-alive");
-
-	if (!keep_alive)
-	{
-		_activeClients.erase(event_fd);
-		close(event_fd);
-		return;
-	}
-
-	// Keep-alive: reset parser for the next request on this connection
-	_parser.reset();
+	for (size_t i = 0; i < toClose.size(); ++i)
+		closeConnection(toClose[i], epollFd);
 }
 
-EventLoop::EventLoop( const Server &server ) : _maxEvent(32), _server(server)
-{
-}
+EventLoop::EventLoop(const Server& server, const Config& cfg) : _cfg(cfg), _maxEvent(32), _server(server) {}
 
 EventLoop::~EventLoop()
 {
+	std::map<int, Connection*>::iterator	it;
+
+	for (it = _connections.begin(); it != _connections.end(); ++it)
+		delete it->second;
 }

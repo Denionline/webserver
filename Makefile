@@ -52,18 +52,23 @@ VPATH				+= www/
 # **************************************************************************** #
 
 M					+= main
-
+#Main
 FILES				+= $(M)
+#Core
 FILES				+= Socket
 FILES				+= Server
+FILES				+= EventLoop
+FILES				+= Connection
+#Config
 FILES				+= ConfigParser
 FILES				+= ConfigTokenizer
-FILES				+= EventLoop
 FILES				+= ConfigValidator
 # Http
 FILES				+= HttpParser
 FILES				+= HttpRequest
 FILES				+= HttpResponse
+#Utils
+FILES				+= SignalHandler
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))
 OBJS				= $(addprefix $(BUILD_PATH), $(addsuffix .o, $(FILES)))
