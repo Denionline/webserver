@@ -67,6 +67,7 @@ FILES				+= ConfigValidator
 FILES				+= HttpParser
 FILES				+= HttpRequest
 FILES				+= HttpResponse
+FILES				+= HttpHandler
 #Utils
 FILES				+= SignalHandler
 
