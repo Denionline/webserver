@@ -1,6 +1,7 @@
 #include "Server.hpp"
 #include "EventLoop.hpp"
 #include <ConfigParser.hpp>
+#include <ConfigValidator.hpp>
 
 #include <fstream>
 #include <poll.h>
@@ -19,7 +20,7 @@ int	main( int argc , char *argv[] ) {
 
 	try {
 		Server		server(config.servers);
-		EventLoop	loop(server);
+		EventLoop	loop(server, config);
 
 		loop.RunLoop();
 	}

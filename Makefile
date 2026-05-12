@@ -61,6 +61,7 @@ FILES				+= ConfigTokenizer
 FILES				+= EventLoop
 FILES				+= ConfigValidator
 FILES				+= SignalHandler
+FILES				+= Connection
 
 SRCS				= $(addprefix ./, $(addsuffix .cpp, $(FILES)))
 OBJS				= $(addprefix $(BUILD_PATH), $(addsuffix .o, $(FILES)))
