@@ -2,6 +2,7 @@
 
 #include "Server.hpp"
 #include "Error.hpp"
+#include "HttpParser.hpp"
 #include <Connection.hpp>
 #include <SignalHandler.hpp>
 

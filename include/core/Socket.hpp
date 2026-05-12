@@ -15,16 +15,11 @@ class Socket {
 		int	connect( std::string , int );
 
 	public:
-		std::string			m_host;
-		int					m_port;
-		int					m_fd;
-
-		std::string			getHost() const;
-		int					getPort() const;
+		ServerConfig	config;
+		int				fd;
 
 		Socket( void );
 		Socket( ServerConfig );
-		Socket( std::string , int );
 		~Socket();
 };
 

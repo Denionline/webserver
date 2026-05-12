@@ -1,28 +1,10 @@
 #include "Socket.hpp"
 
-std::string Socket::getHost() const
-{
-	return (this->m_host);
-}
-
-int Socket::getPort() const
-{
-	return (this->m_port);
-}
-
-Socket::Socket()
+Socket::Socket( void )
 {}
 
-Socket::Socket( std::string host , int port ){
-	m_host = host;
-	m_port = port;
-	m_fd = connect(host, port);
-}
-
-Socket::Socket( ServerConfig config ){
-	m_host = config.host;
-	m_port = config.port;
-	m_fd = connect(config.host, config.port);
+Socket::Socket( ServerConfig c ): config(c) {
+	fd = connect(c.host, c.port);
 }
 
 Socket::~Socket()
@@ -53,12 +35,11 @@ int	Socket::connect( std::string host , int port ) {
 	if (listen(fd, 5) < 0) {
 		throw std::runtime_error("Failed to listen");
 	}
-
 	return (fd);
 }
 
 std::ostream &operator<<(std::ostream &stream, Socket const &other)
 {
-	stream << other.getHost() << ":" << other.getPort();
+	stream << other.config.host << ":" << other.config.port;
 	return (stream);
 }

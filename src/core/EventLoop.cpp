@@ -4,7 +4,7 @@ volatile sig_atomic_t SignalHandler::_running = 1;
 
 void EventLoop::RunLoop()
 {
-	std::vector<Socket> sockets =  this->_server.m_sockets;
+	std::vector<Socket> sockets =  this->_server.sockets;
 	int epollFd = epoll_create(this->_maxEvent);
 
 	if (epollFd == -1)
@@ -17,7 +17,7 @@ void EventLoop::RunLoop()
 	while (SignalHandler::isRunning())
 	{
 		int event_count = epoll_wait(epollFd, events, this->_maxEvent, 1000);
-		
+
 		if (event_count == -1)
 		{
 			if (errno == EINTR)
@@ -38,7 +38,7 @@ void EventLoop::RunLoop()
 	}
 	close(epollFd);
 	for (size_t i = 0; i < sockets.size(); i++)
-		close(sockets[i].m_fd);
+		close(sockets[i].fd);
 	std::cout << std::endl << "Ending Server..." << std::endl;
 }
 
@@ -55,14 +55,14 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 	for (size_t i = 0; i < sockets.size(); i++)
 	{
 		ev.events = EPOLLIN;
-		ev.data.fd = sockets[i].m_fd;
-		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].m_fd, &ev) == -1)
+		ev.data.fd = sockets[i].fd;
+		if (epoll_ctl(epollFd, EPOLL_CTL_ADD, sockets[i].fd, &ev) == -1)
 		{
 			std::cerr << "Failed to accept Server # " << i << " (" << sockets[i] << ")" << std::endl;
 			continue;
 		}
-		this->_listenFds[sockets[i].m_fd] = &sockets[i];
-		std::cout << "Server #" << i << " (" << sockets[i] 
+		this->_listenFds[sockets[i].fd] = &sockets[i];
+		std::cout << "Server #" << i << " (" << sockets[i]
 		<< ") is running, waiting for connections..." << std::endl;
 	}
 }
@@ -73,10 +73,10 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 	socklen_t			ctx_len = sizeof(client_addr);
 	struct epoll_event ev;
 
-	int client_sock = accept(socket.m_fd, (struct sockaddr*)&client_addr, &ctx_len);
+	int client_sock = accept(socket.fd, (struct sockaddr*)&client_addr, &ctx_len);
 
 	if (client_sock > 0)
-	{		
+	{
 		if (set_nonblocking(client_sock) == false)
 		{
 			std::cerr << "Failing to set client in server " << socket << " (fd=" << client_sock << ") Non Blocking." << std::endl;
@@ -96,7 +96,7 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 
 		for (size_t si = 0; si < _cfg.servers.size(); ++si)
 		{
-			if (_cfg.servers[si].host == socket.m_host && _cfg.servers[si].port == socket.m_port)
+			if (_cfg.servers[si].host == socket.config.host && _cfg.servers[si].port == socket.config.port)
 			{
 				srv_cfg = &_cfg.servers[si];
 				break ;
@@ -111,7 +111,7 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 
 		unsigned char		*ip = (unsigned char *)&client_addr.sin_addr.s_addr;
 		std::stringstream	ss;
-		
+
 		ss << static_cast<int>(ip[0]) << "."
 			<< static_cast<int>(ip[1]) << "."
 			<< static_cast<int>(ip[2]) << "."
