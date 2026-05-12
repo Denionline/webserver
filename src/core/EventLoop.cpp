@@ -73,7 +73,7 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 	socklen_t			ctx_len = sizeof(client_addr);
 	struct epoll_event ev;
 
-	int client_sock = accept(socket.m_fd, (struct sockaddr*)&client_addr, &ctx_len);
+	int client_sock = accept(socket.fd, (struct sockaddr*)&client_addr, &ctx_len);
 
 	if (client_sock > 0)
 	{
@@ -96,7 +96,7 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 
 		for (size_t si = 0; si < _cfg.servers.size(); ++si)
 		{
-			if (_cfg.servers[si].host == socket.m_host && _cfg.servers[si].port == socket.m_port)
+			if (_cfg.servers[si].host == socket.config.host && _cfg.servers[si].port == socket.config.port)
 			{
 				srv_cfg = &_cfg.servers[si];
 				break ;
