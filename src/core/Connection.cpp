@@ -290,7 +290,7 @@ void Connection::buildGetResponse(const LocationConfig& loc)
 	if (rel.empty() || rel[0] != '/')
 		rel = "/" + rel;
 
-	std::string		fspath = loc.root + rel;
+	std::string		fspath = "." + loc.root + rel;
 
 	if (fspath.size() > 1 && fspath[fspath.size() - 1] == '/')
 		fspath.erase(fspath.size() - 1);
@@ -459,7 +459,7 @@ void Connection::buildErrorResponse(int code, const std::string& reason)
 
 	std::ostringstream	body;
 
-	body	<< "<html><head><title>" 
+	body	<< "<html><head><title>"
 			<< code << " "
 			<< reason << "</title></head>" << "<body><h1>"
 			<< code << " "
