@@ -1,22 +1,19 @@
 #pragma once
 
-# include <Config.hpp>
-# include <Error.hpp>
-# include <ctime>
-# include <sys/types.h>
-# include <sys/socket.h>
-# include <sys/stat.h>
-# include <dirent.h>
-# include <unistd.h>
-# include <sstream>
-# include <fstream>
-# include <iostream>
+#include <Config.hpp>
+#include <Error.hpp>
+#include "HttpParser.hpp"
+#include "HttpHandler.hpp"
 
-# define READ_CHUNK 4096
-# define CRLF "\r\n"
-# define CRLFCRLF "\r\n\r\n"
-# define CRLF_LEN 2
-# define CRLFCRLF_LEN 4
+#include <ctime>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <sstream>
+#include <iostream>
+#include <cstring>
+
+#define READ_CHUNK 4096
 
 enum ConnectionState
 {
@@ -24,19 +21,6 @@ enum ConnectionState
 	STATE_PROCESSING,
 	STATE_WRITING,
 	STATE_DISCONNECTING
-};
-
-struct ParsedRequest
-{
-	std::string		method;
-	std::string		uri;
-	std::string		version;
-	std::string		body;
-	std::string		host;
-	size_t			contentLength;
-	bool			keepAlive;
-
-	ParsedRequest() : contentLength(0), keepAlive(false) {}
 };
 
 class Connection
@@ -47,18 +31,10 @@ class Connection
 		const ServerConfig&		_cfg;
 		time_t					_lastActivity;
 		size_t					_writePos;
-		std::string				_readBuf;
 		std::string				_writeBuf;
-		ParsedRequest			_request;
+		HttpParser				_parser;
 
-		bool					requestComplete() const;
-		bool					parseRequest();
-		const LocationConfig*	matchLocation(const Config& cfg) const;
-		void					buildErrorResponse(int code, const std::string& reason);
-		void					buildGetResponse(const LocationConfig& loc);
-		void					buildPostResponse(const LocationConfig& loc);
-		void					buildDeleteResponse(const LocationConfig& loc);
-		void					formatResponse(int code, const std::string& reason, const std::string& contentType, const std::string& body);
+		void					_buildParseErrorResponse();
 		void					resetForNextRequest();
 
 	public:
