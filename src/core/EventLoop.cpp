@@ -1,7 +1,5 @@
 #include "EventLoop.hpp"
 
-volatile sig_atomic_t SignalHandler::_running = 1;
-
 void EventLoop::RunLoop()
 {
 	std::vector<Socket> sockets =  this->_server.sockets;
@@ -67,7 +65,7 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 	}
 }
 
-void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
+void EventLoop::AddingSocketsConnection(Socket& socket, int epollFd)
 {
 	struct sockaddr_in	client_addr;
 	socklen_t			ctx_len = sizeof(client_addr);
@@ -116,7 +114,11 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 			<< static_cast<int>(ip[1]) << "."
 			<< static_cast<int>(ip[2]) << "."
 			<< static_cast<int>(ip[3]);
-		ClientInfo	info = {.ip = ss.str(), .port = ntohs(client_addr.sin_port)};
+
+		ClientInfo	info;
+
+		info.ip = ss.str();
+		info.port = ntohs(client_addr.sin_port)};
 		this->_activeClients[client_sock] = info;
 		_connections[client_sock] = new Connection(client_sock, *srv_cfg);
 		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;

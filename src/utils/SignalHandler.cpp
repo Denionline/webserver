@@ -1,5 +1,7 @@
 #include <SignalHandler.hpp>
 
+volatile sig_atomic_t SignalHandler::_running = 1;
+
 SignalHandler::SignalHandler() {}
 
 SignalHandler::~SignalHandler() {}
