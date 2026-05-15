@@ -27,7 +27,7 @@ void EventLoop::RunLoop()
 			if (this->_listenFds.count(events[i].data.fd))
 			{
 				Socket*	s = this->_listenFds[events[i].data.fd];
-				AddingSocketsConection(*s, epollFd);
+				AddingSocketsConnection(*s, epollFd);
 			}
 			else
 				dispatchClient(events[i].data.fd, events[i].events, epollFd);
@@ -118,7 +118,7 @@ void EventLoop::AddingSocketsConnection(Socket& socket, int epollFd)
 		ClientInfo	info;
 
 		info.ip = ss.str();
-		info.port = ntohs(client_addr.sin_port)};
+		info.port = ntohs(client_addr.sin_port);
 		this->_activeClients[client_sock] = info;
 		_connections[client_sock] = new Connection(client_sock, *srv_cfg);
 		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
