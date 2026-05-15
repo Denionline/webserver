@@ -8,11 +8,12 @@
 #include <fcntl.h>
 
 #include "Config.hpp"
+#include <Error.hpp>
 #include <ostream>
 
 class Socket {
 	private:
-		int	connect( std::string , int );
+		int	bindAndListen( const std::string& host , int port );
 
 	public:
 		ServerConfig	config;

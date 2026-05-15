@@ -4,38 +4,37 @@ Socket::Socket( void )
 {}
 
 Socket::Socket( ServerConfig c ): config(c) {
-	fd = connect(c.host, c.port);
+	fd = bindAndListen(c.host, c.port);
 }
 
 Socket::~Socket()
 {}
 
-int	Socket::connect( std::string host , int port ) {
-	int	fd = -1;
+int	Socket::bindAndListen( const std::string& host , int port ) {
+	int	sockFd = socket(AF_INET, SOCK_STREAM, 0);
 
-	if ((fd	= socket(AF_INET, SOCK_STREAM, 0)) < 0){
-		throw std::runtime_error("Error to open the socket");
-	}
+	if (sockFd < 0)
+		throw SocketException("failed to open socket");
 
-	fcntl(fd, F_SETFL, O_NONBLOCK);
+	fcntl(sockFd, F_SETFL, O_NONBLOCK);
 
 	int opt = 1;
-	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+	setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
 	sockaddr_in	serverAddress;
 	serverAddress.sin_family = AF_INET;
 	serverAddress.sin_port = htons(port);
 
 	if (inet_pton(AF_INET, host.c_str(), &serverAddress.sin_addr) < 0) {
-		throw std::runtime_error("Failed to link the host");
+		throw SocketException("failed to parse host address: " + host);
 	}
-	if (bind(fd, (struct sockaddr*)&serverAddress, sizeof(serverAddress)) < 0) {
-		throw std::runtime_error("Bind failed");
+	if (bind(sockFd, (struct sockaddr*)&serverAddress, sizeof(serverAddress)) < 0) {
+		throw SocketException("bind failed on " + host);
 	}
-	if (listen(fd, 5) < 0) {
-		throw std::runtime_error("Failed to listen");
+	if (listen(sockFd, 128) < 0) {
+		throw SocketException("listen failed on " + host);
 	}
-	return (fd);
+	return (sockFd);
 }
 
 std::ostream &operator<<(std::ostream &stream, Socket const &other)
