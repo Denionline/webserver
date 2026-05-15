@@ -306,38 +306,26 @@ void ConfigValidator::checkCgiExtensions(const std::map<std::string, std::string
 
 Config ConfigValidator::setup(const char* conf)
 {
-	std::string			source;
+	if (!conf)
+		throw ConfigException("no config file path provided");
+
 	std::ifstream		file(conf);
+
+	if (!file.is_open())
+		throw ConfigException(std::string("cannot open '") + conf + "'");
+
 	std::ostringstream	buf;
 
-	if (!conf)
-	{
-		std::cerr << "Error: no config file" << std::endl;
-	}
-	if (!file.is_open())
-	{
-		std::cerr << "Error: cannot open '" << conf << "'" << std::endl;
-	}
-
 	buf << file.rdbuf();
-	source = buf.str();
 
-	Config				cfg = {};
+	ConfigTokenizer		tokenizer(buf.str());
+	std::vector<Token>	tokens = tokenizer.tokenize();
 
-	try
-	{
-		ConfigTokenizer		tokenizer(source);
-		std::vector<Token>	tokens = tokenizer.tokenize();
+	ConfigParser		parser(tokens);
+	Config				cfg = parser.parse();
 
-		ConfigParser		parser(tokens);
-		cfg = parser.parse();
+	ConfigValidator		validator(cfg);
+	validator.validate();
 
-		ConfigValidator		validator(cfg);
-		validator.validate();
-	}
-	catch(const std::exception& e)
-	{
-		std::cerr << e.what() << std::endl;
-	}
 	return (cfg);
 }
