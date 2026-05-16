@@ -3,18 +3,18 @@
 void EventLoop::RunLoop()
 {
 	std::vector<Socket> sockets =  this->_server.sockets;
-	int epollFd = epoll_create(this->_maxEvent);
+	int epollFd = epoll_create(MAX_EVENTS);
 
 	if (epollFd == -1)
 		throw EpollException(std::string("epoll_create failed: ") + std::strerror(errno));
 
-	struct epoll_event ev, events[this->_maxEvent];
+	struct epoll_event ev, events[MAX_EVENTS];
 
 	signal(SIGINT, SignalHandler::handleSignal);
 	AddingSockets(sockets, ev, epollFd);
 	while (SignalHandler::isRunning())
 	{
-		int event_count = epoll_wait(epollFd, events, this->_maxEvent, 1000);
+		int event_count = epoll_wait(epollFd, events, MAX_EVENTS, 1000);
 
 		if (event_count == -1)
 		{
@@ -189,7 +189,7 @@ void EventLoop::checkTimeouts(int epollFd)
 		closeConnection(toClose[i], epollFd);
 }
 
-EventLoop::EventLoop(const Server& server, const Config& cfg) : _cfg(cfg), _maxEvent(32), _server(server) {}
+EventLoop::EventLoop(const Server& server, const Config& cfg) : _cfg(cfg), _server(server) {}
 
 EventLoop::~EventLoop()
 {

@@ -18,6 +18,7 @@
 #include <set>
 
 #define MAX_BUFFER 1024
+#define MAX_EVENTS 32
 #define TIMEOUT_SECONDS 30
 
 struct ClientInfo
@@ -32,7 +33,6 @@ private:
 	std::map<int, Socket*>		_listenFds;
 	std::map<int, ClientInfo>	_activeClients;
 	const Config&				_cfg;
-	const int					_maxEvent;
 	const Server				_server;
 	std::map<int, Connection*>	_connections;
 
