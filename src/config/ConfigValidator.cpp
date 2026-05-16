@@ -51,7 +51,7 @@ bool ConfigValidator::isValidMethod(const std::string& m)
 void ConfigValidator::validate() const
 {
 	checkAtLeastOneServer();
-	checkNoDuplicateListeners();
+	//checkNoDuplicateListeners();
 	for (size_t i = 0; i < _cfg.servers.size(); ++i)
 		validateServer(_cfg.servers[i], i);
 }
