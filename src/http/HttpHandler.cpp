@@ -1,4 +1,12 @@
 #include "HttpHandler.hpp"
+#include <fcntl.h>
+#include <sstream>
+#include <string>
+
+static bool entryLess(const std::string& a, const std::string& b)
+{
+	return (a < b);
+}
 
 HttpHandler::HttpHandler()
 {
@@ -84,22 +92,13 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 
 void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
 {
-	std::string rel = req.getUri().substr(loc.path.size());
-
-	if (rel.empty() || rel[0] != '/')
-		rel = "/" + rel;
-
-	std::string fspath = loc.root + rel;
-
-	if (fspath.size() > 1 && fspath[fspath.size() - 1] == '/')
-		fspath.erase(fspath.size() - 1);
-
+	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
 	struct stat st;
 
 	if (stat(fspath.c_str(), &st) != 0)
 	{
 		res.setStatus(404, "Not Found");
-		res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", getMime(fspath));
+		res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", "text/html");
 		return;
 	}
 
@@ -109,7 +108,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 		if (!ifs.is_open())
 		{
 			res.setStatus(403, "Forbidden");
-			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", getMime(fspath));
+			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
 			return;
 		}
 
@@ -125,8 +124,8 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 	{
 		if (!loc.index.empty())
 		{
-			std::string idx = fspath + "/" + loc.index;
-			std::ifstream ifs(idx.c_str(), std::ios::binary);
+			std::string indexPath = fspath + "/" + loc.index;
+			std::ifstream ifs(indexPath.c_str(), std::ios::binary);
 
 			if (ifs.is_open())
 			{
@@ -134,50 +133,33 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 				contents << ifs.rdbuf();
 
 				res.setStatus(200, "OK");
-				res.setBody(contents.str(), getMime(idx));
+				res.setBody(contents.str(), getMime(indexPath));
 				return;
 			}
+			res.setStatus(403, "Forbidden");
+			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+			return;
 		}
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
 
 		if (loc.autoindex)
 		{
-			DIR* dir = opendir(fspath.c_str());
-			if (!dir)
+			std::string listing = _buildAutoIndex(fspath, req.getUri());
+			if (listing.empty())
 			{
 				res.setStatus(403, "Forbidden");
-				res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", getMime(fspath));
+				res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
 				return;
 			}
-
-			std::ostringstream html;
-			html << "<html><head><title>Index of " << req.getUri()
-				 << "</title></head><body>\n<h1>Index of " << req.getUri()
-				 << "</h1><hr><pre>\n";
-
-			struct dirent* entry;
-			while ((entry = readdir(dir)) != NULL)
-			{
-				std::string name = entry->d_name;
-				html << "<a href=\"" << req.getUri();
-				if (req.getUri()[req.getUri().size() - 1] != '/')
-					html << "/";
-				html << name << "\">" << name << "</a>\n";
-			}
-			closedir(dir);
-
-			html << "</pre><hr></body></html>\n";
 			res.setStatus(200, "OK");
-			res.setBody(html.str(), getMime(fspath));
+			res.setBody(listing, "text/html");
 			return;
 		}
 		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", getMime(fspath));
+		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
 		return;
 	}
 	res.setStatus(404, "Not Found");
-	res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", getMime(fspath));
+	res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", "text/html");
 }
 
 void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
@@ -226,12 +208,7 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 
 void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
 {
-	std::string rel = req.getUri().substr(loc.path.size());
-
-	if (rel.empty() || rel[0] != '/')
-		rel = "/" + rel;
-
-	std::string fspath = loc.root + rel;
+	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
 	struct stat st;
 
 	if (stat(fspath.c_str(), &st) != 0)
@@ -317,8 +294,10 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	return res;
 }
 
-std::string HttpHandler::getMime(const std::string& path) {
-		const struct { const char* ext; const char* mime; } mime_table[] = {
+std::string HttpHandler::getMime(const std::string& path)
+{
+	struct MimeEntry { const char* ext; const char* mime; };
+	static const MimeEntry table[] = {
 		{ ".html", "text/html" },
 		{ ".css", "text/css" },
 		{ ".js",  "application/javascript" },
@@ -340,11 +319,89 @@ std::string HttpHandler::getMime(const std::string& path) {
 	}
 
 	std::string	ext = path.substr(dot);
-	for (int i = 0; mime_table[i].ext != NULL; i++) {
-		if (ext == mime_table[i].ext) {
-			return (mime_table[i].mime);
-		}
+	for (int i = 0; table[i].ext != NULL; ++i)
+	{
+		if (ext == table[i].ext)
+			return (table[i].mime);
 	}
 
 	return ("application/octet-stream");
+}
+
+std::string HttpHandler::_buildFsPath(const std::string& root, const std::string& locationPath, const std::string& requestUri) const
+{
+	std::string		rel = requestUri.substr(locationPath.size());
+
+	if (rel.empty() || rel[0] != '/')
+		rel = "/" + rel;
+
+	std::string		path = root + rel;
+
+	if (path.size() > 1 && path[path.size() - 1] == '/')
+		path.erase(path.size() - 1);
+	return (path);
+}
+
+std::string HttpHandler::_buildAutoIndex(const std::string& fspath, const std::string& uri) const
+{
+	DIR*						dir = opendir(fspath.c_str());
+
+	if (!dir)
+		return ("");
+
+	std::vector<std::string>	entries;
+	struct dirent*				entry;
+
+	while ((entry = readdir(dir)) != NULL)
+	{
+		std::string		name(entry->d_name);
+
+		if (name == ".")
+			continue ;
+		entries.push_back(name);
+	}
+	closedir(dir);
+	std::sort(entries.begin(), entries.end(), entryLess);
+
+	std::string					base = uri;
+
+	if (base.empty() || base[base.size() - 1] != '/')
+		base += '/';
+
+	std::ostringstream			html;
+
+	html	<< "<!DOCTYPE html>\n"
+			<< "<html>\n"
+			<< "<head><meta charset=\"utf-8\">"
+			<< "<title>Index of " << uri << "</title></head>\n"
+			<< "<body>\n"
+			<< "<h1>Index of " << uri << "</h1>\n"
+			<< "<hr>\n"
+			<< "<pre>\n";
+	for (size_t i = 0; i < entries.size(); ++i)
+	{
+		const std::string&	name = entries[i];
+		struct stat			st;
+		std::string			fullPath = fspath + "/" + name;
+		bool				isDir = (stat(fullPath.c_str(), &st) == 0 && S_ISDIR(st.st_mode));
+		std::string			display;
+		std::string			href;
+
+		if (isDir)
+		{
+			display = name + "/";
+			href = base + name + "/";
+		}
+		else
+		{
+			display = name + "";
+			href = base + name + "";
+		}
+		html << "<a href=\"" << href << "\">" << display << "</a>\n";
+	}
+	html	<< "</pre>\n"
+			<< "<hr>\n"
+			<< "</body>\n"
+			<< "</html>\n";
+	return (html.str());
 }

@@ -5,6 +5,7 @@
 #include "Config.hpp"
 
 #include <string>
+#include <algorithm>
 #include <sys/stat.h>
 #include <dirent.h>
 #include <fstream>
@@ -20,6 +21,8 @@ class HttpHandler {
 		void					_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;
 		void					_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;
 		void					_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;
+		std::string				_buildFsPath(const std::string& root, const std::string& locationPath, const std::string& requestUri) const;
+		std::string				_buildAutoIndex(const std::string& fspath, const std::string& uri) const;
 
 	public:
 		HttpHandler();
