@@ -42,6 +42,28 @@ const LocationConfig* HttpHandler::_matchLocation(const HttpRequest& req, const 
 	return best;
 }
 
+const ServerConfig &HttpHandler::_selectServer(const HttpRequest &req, const Config &cfg, const ServerConfig &defaultServer) const
+{
+	std::string hostHeader = req.getHeader("Host");
+	
+	size_t	colon = hostHeader.find(':');
+	if (colon != std::string::npos)
+		hostHeader = hostHeader.substr(0, colon);
+	
+	if (hostHeader.empty())
+		return (defaultServer);
+	for (size_t i = 0; i < cfg.servers.size(); ++i)
+	{
+		const ServerConfig&	canditate = cfg.servers[i];
+		if (canditate.host == defaultServer.host && canditate.port == defaultServer.port)
+		{
+			if (canditate.server_name == hostHeader)
+				return (canditate);
+		}
+	}
+	return defaultServer;
+}
+
 void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& server, int code, const std::string& reason) const
 {
 	std::map<int, std::string>::const_iterator it = server.error_pages.find(code);
@@ -245,15 +267,17 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 	res.setBody("File deleted.\n", "text/plain");
 }
 
-HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& server)
+HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer)
 {
 	HttpResponse res;
+
+	const ServerConfig&	server = _selectServer(req, cfg, defaultServer);
 
 	if (server.client_max_body_size > 0 && req.getBody().size() > server.client_max_body_size)
 	{
 		_buildErrorResponse(res, server, 413, "Content Too Large");
 		return (res);
-	}
+}
 
 	const LocationConfig* loc = _matchLocation(req, cfg, server);
 
