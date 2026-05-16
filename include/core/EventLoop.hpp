@@ -18,6 +18,7 @@
 #include <set>
 
 #define MAX_BUFFER 1024
+#define MAX_EVENTS 32
 #define TIMEOUT_SECONDS 30
 
 struct ClientInfo
@@ -32,13 +33,12 @@ private:
 	std::map<int, Socket*>		_listenFds;
 	std::map<int, ClientInfo>	_activeClients;
 	const Config&				_cfg;
-	const int					_maxEvent;
 	const Server				_server;
 	std::map<int, Connection*>	_connections;
 
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);
-	void						AddingSocketsConection(Socket& socket, int epollFd);
+	void						AddingSocketsConnection(Socket& socket, int epollFd);
 	void						dispatchClient(int fd, unsigned int events, int epollFd);
 	void						closeConnection(int fd, int epollFd);
 	void						checkTimeouts(int epollFd);

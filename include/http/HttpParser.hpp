@@ -24,7 +24,6 @@ class HttpParser {
 		bool				isComplete() const;
 		bool				hasError() const;
 		const std::string&	getError() const;
-		HttpResponse		build_response( const HttpRequest& );
 
 	private:
 		bool	_parseRequestLine(const std::string& line);

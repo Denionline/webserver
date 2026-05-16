@@ -16,9 +16,8 @@
 int	main( int argc , char *argv[] ) {
 	(--argc, ++argv);
 
-	Config				config = ConfigValidator::setup(*argv);
-
 	try {
+		Config		config = ConfigValidator::setup(*argv);
 		Server		server(config.servers);
 		EventLoop	loop(server, config);
 
@@ -26,6 +25,7 @@ int	main( int argc , char *argv[] ) {
 	}
 	catch(const std::exception& e) {
 		std::cerr << e.what() << '\n';
+		return (1);
 	}
 
 

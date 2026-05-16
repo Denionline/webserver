@@ -30,8 +30,11 @@ HttpParser::~HttpParser() {}
 
 bool	HttpParser::feed(const char* data, size_t len)
 {
-	if (_error || _stage == DONE) {
-		return _stage == DONE;
+	if (_error) {
+		return (false);
+	}
+	if (_stage == DONE) {
+		return (true);
 	}
 
 	_buffer.append(data, len);
@@ -39,7 +42,7 @@ bool	HttpParser::feed(const char* data, size_t len)
 	if (_stage == REQUEST_LINE) {
 		size_t pos = _buffer.find("\r\n");
 		if (pos == std::string::npos) {
-			return (false);
+			return (true);
 		}
 
 		std::string line = _buffer.substr(0, pos);
@@ -53,7 +56,7 @@ bool	HttpParser::feed(const char* data, size_t len)
 	if (_stage == HEADERS) {
 		size_t pos = _buffer.find("\r\n\r\n");
 		if (pos == std::string::npos) {
-			return (false);
+			return (true);
 		}
 
 		std::string raw_headers = _buffer.substr(0, pos);
@@ -94,16 +97,15 @@ bool	HttpParser::feed(const char* data, size_t len)
 		}
 		else {
 			if (_buffer.size() < _contentLength) {
-				return false;
+				return (true);
 			}
 
 			_request.setBody(_buffer.substr(0, _contentLength));
 			_buffer.erase(0, _contentLength);
 			_stage = DONE;
-			return (true);
 		}
 	}
-	return (_stage == DONE);
+	return (_stage == DONE || !_error);
 }
 
 const	HttpRequest& HttpParser::getRequest() const {
@@ -250,153 +252,4 @@ bool	HttpParser::_bodyComplete() const {
 		return (_stage == DONE);
 	}
 	return (_request.getBody().size() >= _contentLength);
-}
-
-static std::string get_mime(const std::string& path) {
-		const struct { const char* ext; const char* mime; } mime_table[] = {
-		{ ".html", "text/html" },
-		{ ".css", "text/css" },
-		{ ".js",  "application/javascript" },
-		{ ".json", "application/json" },
-		{ ".png", "image/png" },
-		{ ".jpg", "image/jpeg" },
-		{ ".jpeg", "image/jpeg" },
-		{ ".gif", "image/gif" },
-		{ ".svg", "image/svg+xml" },
-		{ ".ico", "image/x-icon" },
-		{ ".txt", "text/plain" },
-		{ ".pdf", "application/pdf" },
-		{ NULL , NULL}
-	};
-
-	size_t	dot = path.rfind('.');
-	if (dot == std::string::npos) {
-		return "application/octet-stream";
-	}
-
-	std::string	ext = path.substr(dot);
-	for (int i = 0; mime_table[i].ext != NULL; i++) {
-		if (ext == mime_table[i].ext) {
-			return (mime_table[i].mime);
-		}
-	}
-
-	return ("application/octet-stream");
-}
-
-static std::string resolve_path(const std::string& uri) {
-	const std::string	root_dir("./www");
-
-	std::string	path = uri;
-	size_t		q = path.find('?');
-	if (q != std::string::npos) {
-		path = path.substr(0, q);
-	}
-
-	std::string	joined = root_dir + path;
-
-	char	resolved[PATH_MAX];
-	if (realpath(joined.c_str(), resolved) == NULL) {
-		return ("");
-	}
-
-	char	resolved_root[PATH_MAX];
-	if (realpath(root_dir.c_str(), resolved_root) == NULL) {
-		return ("");
-	}
-
-	return (std::string(resolved));
-}
-
-static HttpResponse	serve_file( const std::string& filepath ) {
-	std::ifstream	file(filepath.c_str(), std::ios::binary);
-
-	if (!file.is_open()) {
-		HttpResponse	res;
-
-		res.setStatus(500, "Internal Server Error");
-		res.setBody(
-			"<html><body><h1>500 Internal Server Error</h1></body></html>",
-			"text/html"
-		);
-		return res;
-	}
-
-	std::ostringstream	ss;
-	ss << file.rdbuf();
-
-	HttpResponse	res;
-	res.setStatus(200, "OK");
-	res.setBody(ss.str(), get_mime(filepath));
-	return (res);
-}
-
-static HttpResponse _makeError(int code, const std::string& reason) {
-	HttpResponse	res;
-	res.setStatus(code, reason);
-
-	std::ostringstream	body;
-
-	body
-	<< "<html><body><h1>"
-	<< code
-	<< " "
-	<< reason
-	<< "</h1></body></html>";
-
-	res.setBody(body.str(), "text/html");
-	return (res);
-}
-
-HttpResponse	HttpParser::build_response( const HttpRequest& req ) {
-	if (req.getMethod() == "GET") {
-		std::string	path = resolve_path(req.getPath());
-
-		if (path.empty()) {
-			return (_makeError(403, "Forbidden"));
-		}
-
-		struct stat	st;
-
-		if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
-			std::string	index = path + "/index.html";
-			if (stat(index.c_str(), &st) == 0) {
-				path = index;
-			}
-			else {
-				return (_makeError(403, "Forbidden"));
-			}
-		}
-
-		if (stat(path.c_str(), &st) != 0) {
-			return (_makeError(404, "Not Found"));
-		}
-
-		return (serve_file(path));
-	}
-
-	if (req.getMethod() == "POST") {
-		(void)req;
-		return (_makeError(501, "Not Implemented"));
-	}
-
-	if (req.getMethod() == "DELETE") {
-		std::string	path = resolve_path(req.getPath());
-
-		if (path.empty()) {
-			return (_makeError(403, "Forbidden"));
-		}
-
-		if (std::remove(path.c_str()) != 0) {
-			return (_makeError(404, "Not Found"));
-		}
-
-		HttpResponse	res;
-		res.setStatus(204, "No Content");
-		return (res);
-	}
-
-	HttpResponse	res = _makeError(405, "Method Not Allowed");
-	res.setHeader("Allow", "GET, POST, DELETE");
-	return (res);
 }

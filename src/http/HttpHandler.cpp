@@ -75,7 +75,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 	if (rel.empty() || rel[0] != '/')
 		rel = "/" + rel;
 
-	std::string fspath = "." + loc.root + rel;
+	std::string fspath = loc.root + rel;
 
 	if (fspath.size() > 1 && fspath[fspath.size() - 1] == '/')
 		fspath.erase(fspath.size() - 1);
@@ -85,7 +85,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 	if (stat(fspath.c_str(), &st) != 0)
 	{
 		res.setStatus(404, "Not Found");
-		res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", "text/html");
+		res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", getMime(fspath));
 		return;
 	}
 
@@ -95,7 +95,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 		if (!ifs.is_open())
 		{
 			res.setStatus(403, "Forbidden");
-			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", getMime(fspath));
 			return;
 		}
 
@@ -103,7 +103,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 		contents << ifs.rdbuf();
 
 		res.setStatus(200, "OK");
-		res.setBody(contents.str(), "text/html");
+		res.setBody(contents.str(), getMime(fspath));
 		return;
 	}
 
@@ -120,10 +120,12 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 				contents << ifs.rdbuf();
 
 				res.setStatus(200, "OK");
-				res.setBody(contents.str(), "text/html");
+				res.setBody(contents.str(), getMime(idx));
 				return;
 			}
 		}
+		res.setStatus(403, "Forbidden");
+		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
 
 		if (loc.autoindex)
 		{
@@ -131,7 +133,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 			if (!dir)
 			{
 				res.setStatus(403, "Forbidden");
-				res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+				res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", getMime(fspath));
 				return;
 			}
 
@@ -153,17 +155,15 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 			html << "</pre><hr></body></html>\n";
 			res.setStatus(200, "OK");
-			res.setBody(html.str(), "text/html");
+			res.setBody(html.str(), getMime(fspath));
 			return;
 		}
-
 		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", getMime(fspath));
 		return;
 	}
-
 	res.setStatus(404, "Not Found");
-	res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", "text/html");
+	res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", getMime(fspath));
 }
 
 void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
@@ -248,6 +248,13 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& server)
 {
 	HttpResponse res;
+
+	if (server.client_max_body_size > 0 && req.getBody().size() > server.client_max_body_size)
+	{
+		_buildErrorResponse(res, server, 413, "Content Too Large");
+		return (res);
+	}
+
 	const LocationConfig* loc = _matchLocation(req, cfg, server);
 
 	if (!loc)
@@ -292,4 +299,36 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		_buildErrorResponse(res, server, 501, "Not Implemented");
 
 	return res;
+}
+
+std::string HttpHandler::getMime(const std::string& path) {
+		const struct { const char* ext; const char* mime; } mime_table[] = {
+		{ ".html", "text/html" },
+		{ ".css", "text/css" },
+		{ ".js",  "application/javascript" },
+		{ ".json", "application/json" },
+		{ ".png", "image/png" },
+		{ ".jpg", "image/jpeg" },
+		{ ".jpeg", "image/jpeg" },
+		{ ".gif", "image/gif" },
+		{ ".svg", "image/svg+xml" },
+		{ ".ico", "image/x-icon" },
+		{ ".txt", "text/plain" },
+		{ ".pdf", "application/pdf" },
+		{ NULL , NULL}
+	};
+
+	size_t	dot = path.rfind('.');
+	if (dot == std::string::npos) {
+		return "application/octet-stream";
+	}
+
+	std::string	ext = path.substr(dot);
+	for (int i = 0; mime_table[i].ext != NULL; i++) {
+		if (ext == mime_table[i].ext) {
+			return (mime_table[i].mime);
+		}
+	}
+
+	return ("application/octet-stream");
 }

@@ -1,22 +1,20 @@
 #include "EventLoop.hpp"
 
-volatile sig_atomic_t SignalHandler::_running = 1;
-
 void EventLoop::RunLoop()
 {
 	std::vector<Socket> sockets =  this->_server.sockets;
-	int epollFd = epoll_create(this->_maxEvent);
+	int epollFd = epoll_create(MAX_EVENTS);
 
 	if (epollFd == -1)
 		throw EpollException(std::string("epoll_create failed: ") + std::strerror(errno));
 
-	struct epoll_event ev, events[this->_maxEvent];
+	struct epoll_event ev, events[MAX_EVENTS];
 
 	signal(SIGINT, SignalHandler::handleSignal);
 	AddingSockets(sockets, ev, epollFd);
 	while (SignalHandler::isRunning())
 	{
-		int event_count = epoll_wait(epollFd, events, this->_maxEvent, 1000);
+		int event_count = epoll_wait(epollFd, events, MAX_EVENTS, 1000);
 
 		if (event_count == -1)
 		{
@@ -29,7 +27,7 @@ void EventLoop::RunLoop()
 			if (this->_listenFds.count(events[i].data.fd))
 			{
 				Socket*	s = this->_listenFds[events[i].data.fd];
-				AddingSocketsConection(*s, epollFd);
+				AddingSocketsConnection(*s, epollFd);
 			}
 			else
 				dispatchClient(events[i].data.fd, events[i].events, epollFd);
@@ -67,7 +65,7 @@ void EventLoop::AddingSockets(std::vector<Socket> &sockets, epoll_event &ev, int
 	}
 }
 
-void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
+void EventLoop::AddingSocketsConnection(Socket& socket, int epollFd)
 {
 	struct sockaddr_in	client_addr;
 	socklen_t			ctx_len = sizeof(client_addr);
@@ -116,7 +114,11 @@ void EventLoop::AddingSocketsConection(Socket& socket, int epollFd)
 			<< static_cast<int>(ip[1]) << "."
 			<< static_cast<int>(ip[2]) << "."
 			<< static_cast<int>(ip[3]);
-		ClientInfo	info = {.ip = ss.str(), .port = ntohs(client_addr.sin_port)};
+
+		ClientInfo	info;
+
+		info.ip = ss.str();
+		info.port = ntohs(client_addr.sin_port);
 		this->_activeClients[client_sock] = info;
 		_connections[client_sock] = new Connection(client_sock, *srv_cfg);
 		std::cout << "New client connected on server " << socket << " (fd=" << client_sock << ")" << std::endl;
@@ -187,7 +189,7 @@ void EventLoop::checkTimeouts(int epollFd)
 		closeConnection(toClose[i], epollFd);
 }
 
-EventLoop::EventLoop(const Server& server, const Config& cfg) : _cfg(cfg), _maxEvent(32), _server(server) {}
+EventLoop::EventLoop(const Server& server, const Config& cfg) : _cfg(cfg), _server(server) {}
 
 EventLoop::~EventLoop()
 {

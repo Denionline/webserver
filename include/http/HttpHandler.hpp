@@ -4,6 +4,7 @@
 #include "HttpRequest.hpp"
 #include "Config.hpp"
 
+#include <string>
 #include <sys/stat.h>
 #include <dirent.h>
 #include <fstream>
@@ -24,4 +25,5 @@ class HttpHandler {
 		~HttpHandler();
 
 		HttpResponse			handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& server);
+		static std::string		getMime(const std::string& path);
 };
