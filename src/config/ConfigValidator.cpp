@@ -1,4 +1,5 @@
 #include <ConfigValidator.hpp>
+#include <string>
 
 ConfigValidator::ConfigValidator(const Config& cfg) : _cfg(cfg) {}
 
@@ -318,7 +319,9 @@ Config ConfigValidator::setup(const char* conf)
 
 	buf << file.rdbuf();
 
-	ConfigTokenizer		tokenizer(buf.str());
+	std::string			source = buf.str();
+
+	ConfigTokenizer		tokenizer(source);
 	std::vector<Token>	tokens = tokenizer.tokenize();
 
 	ConfigParser		parser(tokens);
