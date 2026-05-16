@@ -1,4 +1,5 @@
 #include <ConfigValidator.hpp>
+#include <string>
 
 ConfigValidator::ConfigValidator(const Config& cfg) : _cfg(cfg) {}
 
@@ -50,7 +51,6 @@ bool ConfigValidator::isValidMethod(const std::string& m)
 void ConfigValidator::validate() const
 {
 	checkAtLeastOneServer();
-	checkNoDuplicateListeners();
 	for (size_t i = 0; i < _cfg.servers.size(); ++i)
 		validateServer(_cfg.servers[i], i);
 }
@@ -59,25 +59,6 @@ void ConfigValidator::checkAtLeastOneServer() const
 {
 	if (_cfg.servers.empty())
 		throw ConfigException("config contains no server blocks");
-}
-
-void ConfigValidator::checkNoDuplicateListeners() const
-{
-	std::set<std::string>	seen;
-
-	for (size_t i = 0; i < _cfg.servers.size(); ++i)
-	{
-		const ServerConfig&		srv = _cfg.servers[i];
-		std::ostringstream		key;
-
-		key << srv.host << ":" << srv.port;
-
-		std::string				k = key.str();
-
-		if (seen.count(k))
-			throw ConfigException(srvCtx(i) + ": duplicate listener '" + k + "' (already used by a previous server block)");
-		seen.insert(k);
-	}
 }
 
 void ConfigValidator::validateServer(const ServerConfig& srv, size_t idx) const
@@ -306,38 +287,28 @@ void ConfigValidator::checkCgiExtensions(const std::map<std::string, std::string
 
 Config ConfigValidator::setup(const char* conf)
 {
-	std::string			source;
+	if (!conf)
+		throw ConfigException("no config file path provided");
+
 	std::ifstream		file(conf);
+
+	if (!file.is_open())
+		throw ConfigException(std::string("cannot open '") + conf + "'");
+
 	std::ostringstream	buf;
 
-	if (!conf)
-	{
-		std::cerr << "Error: no config file" << std::endl;
-	}
-	if (!file.is_open())
-	{
-		std::cerr << "Error: cannot open '" << conf << "'" << std::endl;
-	}
-
 	buf << file.rdbuf();
-	source = buf.str();
 
-	Config				cfg = {};
+	std::string			source = buf.str();
 
-	try
-	{
-		ConfigTokenizer		tokenizer(source);
-		std::vector<Token>	tokens = tokenizer.tokenize();
+	ConfigTokenizer		tokenizer(source);
+	std::vector<Token>	tokens = tokenizer.tokenize();
 
-		ConfigParser		parser(tokens);
-		cfg = parser.parse();
+	ConfigParser		parser(tokens);
+	Config				cfg = parser.parse();
 
-		ConfigValidator		validator(cfg);
-		validator.validate();
-	}
-	catch(const std::exception& e)
-	{
-		std::cerr << e.what() << std::endl;
-	}
+	ConfigValidator		validator(cfg);
+	validator.validate();
+
 	return (cfg);
 }

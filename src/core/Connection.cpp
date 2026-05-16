@@ -84,7 +84,7 @@ void Connection::doRead()
 		{
 			_buildParseErrorResponse();
 			_state = STATE_WRITING;
-			return;
+			return ;
 		}
 
 		if (_parser.isComplete())
@@ -116,21 +116,23 @@ void Connection::doProcess(const Config& cfg)
 
 void Connection::doWrite()
 {
-	while (_writePos < _writeBuf.size())
-	{
-		ssize_t n = send(_fd, _writeBuf.c_str() + _writePos, _writeBuf.size() - _writePos, 0);
+	if (_writePos >= _writeBuf.size())
+		return ;
 
-		if (n > 0)
-		{
-			_writePos += static_cast<size_t>(n);
-			_lastActivity = std::time(NULL);
-		}
-		else
-		{
-			_state = STATE_DISCONNECTING;
-			return;
-		}
+	ssize_t n = send(_fd, _writeBuf.c_str() + _writePos, _writeBuf.size() - _writePos, 0);
+
+	if (n > 0)
+	{
+		_writePos += static_cast<size_t>(n);
+		_lastActivity = std::time(NULL);
 	}
+	else
+	{
+		_state = STATE_DISCONNECTING;
+		return ;
+	}
+	if (_writePos < _writeBuf.size())
+		return ;
 
 	const HttpRequest& req = _parser.getRequest();
 	std::string connHeader = req.getHeader("connection");
