@@ -18,9 +18,9 @@ class HttpHandler {
 		const LocationConfig*	_matchLocation(const HttpRequest& req, const ServerConfig& server) const;
 		const ServerConfig&		_selectServer(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer) const;
 		void					_buildErrorResponse(HttpResponse& res, const ServerConfig& server, int code, const std::string& reason) const;
-		void					_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;
-		void					_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;
-		void					_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;
+		void					_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const;
+		void					_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const;
+		void					_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const;
 		std::string				_buildFsPath(const std::string& root, const std::string& locationPath, const std::string& requestUri) const;
 		std::string				_buildAutoIndex(const std::string& fspath, const std::string& uri) const;
 
