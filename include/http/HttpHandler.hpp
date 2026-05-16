@@ -14,7 +14,7 @@
 
 class HttpHandler {
 	private:
-		const LocationConfig*	_matchLocation(const HttpRequest& req, const Config& cfg, const ServerConfig& server) const;
+		const LocationConfig*	_matchLocation(const HttpRequest& req, const ServerConfig& server) const;
 		const ServerConfig&		_selectServer(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer) const;
 		void					_buildErrorResponse(HttpResponse& res, const ServerConfig& server, int code, const std::string& reason) const;
 		void					_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;

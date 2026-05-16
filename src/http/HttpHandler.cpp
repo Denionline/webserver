@@ -8,35 +8,27 @@ HttpHandler::~HttpHandler()
 {
 }
 
-const LocationConfig* HttpHandler::_matchLocation(const HttpRequest& req, const Config& cfg, const ServerConfig& server) const
+const LocationConfig* HttpHandler::_matchLocation(const HttpRequest& req, const ServerConfig& server) const
 {
 	const LocationConfig* best = NULL;
 	size_t bestLen = 0;
 
-	for (size_t i = 0; i < cfg.servers.size(); ++i)
+	for (size_t j = 0; j < server.locations.size(); ++j)
 	{
-		const ServerConfig& candidate = cfg.servers[i];
+		const LocationConfig& loc = server.locations[j];
+		const std::string& path = loc.path;
 
-		if (candidate.host != server.host || candidate.port != server.port)
+		if (req.getUri().compare(0, path.size(), path) != 0)
 			continue;
 
-		for (size_t j = 0; j < candidate.locations.size(); ++j)
+		size_t after = path.size();
+		if (after < req.getUri().size() && req.getUri()[after] != '/' && path != "/")
+			continue;
+
+		if (path.size() > bestLen)
 		{
-			const LocationConfig& loc = candidate.locations[j];
-			const std::string& path = loc.path;
-
-			if (req.getUri().compare(0, path.size(), path) != 0)
-				continue;
-
-			size_t after = path.size();
-			if (after < req.getUri().size() && req.getUri()[after] != '/' && path != "/")
-				continue;
-
-			if (path.size() > bestLen)
-			{
-				best = &loc;
-				bestLen = path.size();
-			}
+			best = &loc;
+			bestLen = path.size();
 		}
 	}
 	return best;
@@ -279,7 +271,7 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		return (res);
 }
 
-	const LocationConfig* loc = _matchLocation(req, cfg, server);
+	const LocationConfig* loc = _matchLocation(req, server);
 
 	if (!loc)
 	{
