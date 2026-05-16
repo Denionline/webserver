@@ -51,7 +51,6 @@ bool ConfigValidator::isValidMethod(const std::string& m)
 void ConfigValidator::validate() const
 {
 	checkAtLeastOneServer();
-	checkNoDuplicateListeners();
 	for (size_t i = 0; i < _cfg.servers.size(); ++i)
 		validateServer(_cfg.servers[i], i);
 }
@@ -60,25 +59,6 @@ void ConfigValidator::checkAtLeastOneServer() const
 {
 	if (_cfg.servers.empty())
 		throw ConfigException("config contains no server blocks");
-}
-
-void ConfigValidator::checkNoDuplicateListeners() const
-{
-	std::set<std::string>	seen;
-
-	for (size_t i = 0; i < _cfg.servers.size(); ++i)
-	{
-		const ServerConfig&		srv = _cfg.servers[i];
-		std::ostringstream		key;
-
-		key << srv.host << ":" << srv.port;
-
-		std::string				k = key.str();
-
-		if (seen.count(k))
-			throw ConfigException(srvCtx(i) + ": duplicate listener '" + k + "' (already used by a previous server block)");
-		seen.insert(k);
-	}
 }
 
 void ConfigValidator::validateServer(const ServerConfig& srv, size_t idx) const

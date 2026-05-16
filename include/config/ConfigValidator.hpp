@@ -16,7 +16,6 @@ class ConfigValidator
 		const Config&		_cfg;
 
 		void				checkAtLeastOneServer() const;
-		void				checkNoDuplicateListeners() const;
 		void				validateServer(const ServerConfig& srv, size_t idx) const;
 		void				checkHost(const std::string& host, const std::string& ctx) const;
 		void				checkPort(int port, const std::string& ctx) const;
