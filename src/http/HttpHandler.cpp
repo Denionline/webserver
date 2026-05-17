@@ -143,7 +143,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 		if (loc.autoindex)
 		{
-			std::string listing = _buildAutoIndex(fspath, req.getUri());
+			std::string listing = _buildAutoindex(fspath, req.getUri());
 			if (listing.empty())
 			{
 				res.setStatus(403, "Forbidden");
@@ -246,7 +246,7 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	{
 		_buildErrorResponse(res, server, 413, "Content Too Large");
 		return (res);
-}
+	}
 
 	const LocationConfig* loc = _matchLocation(req, server);
 
@@ -342,7 +342,7 @@ std::string HttpHandler::_buildFsPath(const std::string& root, const std::string
 	return (path);
 }
 
-std::string HttpHandler::_buildAutoIndex(const std::string& fspath, const std::string& uri) const
+std::string HttpHandler::_buildAutoindex(const std::string& fspath, const std::string& uri) const
 {
 	DIR*						dir = opendir(fspath.c_str());
 

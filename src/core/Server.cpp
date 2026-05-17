@@ -4,14 +4,15 @@ Server::Server()
 {}
 
 Server::Server( const std::vector<ServerConfig> config ) {
-	std::map<std::string, int> openedListeners;
+	std::set<std::string> openedListeners;
 	for (size_t i = 0; i < config.size(); i++) {
-		std::map<std::string, int>::iterator it = openedListeners.find(config[i].host);
-		if (it != openedListeners.end() && it->second == config[i].port)
+		std::ostringstream key;
+		key << config[i].host << ':' << config[i].port;
+		if (openedListeners.count(key.str()))
 			continue;
 		Socket sock(config[i]);
 		sockets.push_back(sock);
-		openedListeners[config[i].host] = config[i].port;
+		openedListeners.insert(key.str());
 	}
 }
 
