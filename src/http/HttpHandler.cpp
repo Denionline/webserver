@@ -69,7 +69,6 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 	{
 		std::ifstream ifs(it->second.c_str());
 
-		std::cout << "Debbug: " << it->second << std::endl;
 		if (ifs.is_open())
 		{
 			std::ostringstream contents;
@@ -95,8 +94,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 	if (fspath.empty())
 	{
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 403, "Forbidden");
 		return ;
 	}
 
@@ -211,8 +209,7 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 
 	if (fspath.empty())
 	{
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 403, "Forbidden");
 		return ;
 	}
 
@@ -233,16 +230,11 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 	errno = 0;
 	if (std::remove(fspath.c_str()) != 0)
 	{
-		_buildErrorResponse(res, server, 403, "Forbidden");
-		if (errno == EACCES || errno == EPERM)
-		{
-			res.setStatus(403, "Forbidden");
-			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		if (errno == EACCES || errno == EPERM) {
+			_buildErrorResponse(res, server, 403, "Forbidden");
 		}
-		else
-		{
-			res.setStatus(500, "Internal Server Error");
-			res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
+		else {
+			_buildErrorResponse(res, server, 500, "Internal Server Error");
 		}
 		return;
 	}
