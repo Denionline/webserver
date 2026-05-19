@@ -1,6 +1,5 @@
 #include "HttpHandler.hpp"
-#include <fcntl.h>
-#include <sstream>
+#include <cstddef>
 #include <string>
 
 static bool entryLess(const std::string& a, const std::string& b)
@@ -334,11 +333,19 @@ std::string HttpHandler::_buildFsPath(const std::string& root, const std::string
 
 	if (rel.empty() || rel[0] != '/')
 		rel = "/" + rel;
+	rel = _normalisePath(rel);
 
 	std::string		path = root + rel;
 
 	if (path.size() > 1 && path[path.size() - 1] == '/')
 		path.erase(path.size() - 1);
+	if (path != root)
+	{
+		std::string		expectedPrefix = root + "/";
+
+		if (path.compare(0, expectedPrefix.size(), expectedPrefix) != 0)
+			return ("");
+	}
 	return (path);
 }
 
@@ -404,4 +411,44 @@ std::string HttpHandler::_buildAutoindex(const std::string& fspath, const std::s
 			<< "</body>\n"
 			<< "</html>\n";
 	return (html.str());
+}
+
+std::string HttpHandler::_normalisePath(const std::string& path) const
+{
+	std::vector<std::string>	stack;
+	size_t						i = 0;
+
+	while (i < path.size())
+	{
+		if (path[i] == '/')
+		{
+			++i;
+			continue ;
+		}
+
+		size_t			start = i;
+
+		while (i < path.size() && path[i] != '/')
+			++i;
+
+		std::string		seg = path.substr(start, i - start);
+
+		if (seg == ".")
+			continue ;
+		else if (seg == "..")
+		{
+			if (!stack.empty())
+				stack.pop_back();
+		}
+		else
+			stack.push_back(seg);
+	}
+	if (stack.empty())
+		return ("/");
+
+	std::string					result;
+
+	for (size_t j = 0; j < stack.size(); ++j)
+		result += "/" + stack[j];
+	return (result);
 }
