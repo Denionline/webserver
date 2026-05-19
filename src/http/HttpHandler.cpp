@@ -92,6 +92,14 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
 {
 	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
+
+	if (fspath.empty())
+	{
+		res.setStatus(403, "Forbidden");
+		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		return ;
+	}
+
 	struct stat st;
 
 	if (stat(fspath.c_str(), &st) != 0)
