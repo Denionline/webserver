@@ -42,11 +42,11 @@ const LocationConfig* HttpHandler::_matchLocation(const HttpRequest& req, const 
 const ServerConfig &HttpHandler::_selectServer(const HttpRequest &req, const Config &cfg, const ServerConfig &defaultServer) const
 {
 	std::string hostHeader = req.getHeader("Host");
-	
+
 	size_t	colon = hostHeader.find(':');
 	if (colon != std::string::npos)
 		hostHeader = hostHeader.substr(0, colon);
-	
+
 	if (hostHeader.empty())
 		return (defaultServer);
 	for (size_t i = 0; i < cfg.servers.size(); ++i)
@@ -67,7 +67,8 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 
 	if (it != server.error_pages.end())
 	{
-		std::ifstream ifs(it->second.c_str(), std::ios::binary);
+		std::ifstream ifs(it->second.c_str());
+
 		if (ifs.is_open())
 		{
 			std::ostringstream contents;
@@ -87,14 +88,13 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 	res.setBody(body.str(), "text/html");
 }
 
-void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
+void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const
 {
 	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
 
 	if (fspath.empty())
 	{
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 403, "Forbidden");
 		return ;
 	}
 
@@ -102,8 +102,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 	if (stat(fspath.c_str(), &st) != 0)
 	{
-		res.setStatus(404, "Not Found");
-		res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 404, "Not Found");
 		return;
 	}
 
@@ -112,8 +111,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 		std::ifstream ifs(fspath.c_str(), std::ios::binary);
 		if (!ifs.is_open())
 		{
-			res.setStatus(403, "Forbidden");
-			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+			_buildErrorResponse(res, server, 403, "Forbidden");
 			return;
 		}
 
@@ -141,8 +139,7 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 				res.setBody(contents.str(), getMime(indexPath));
 				return;
 			}
-			res.setStatus(403, "Forbidden");
-			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+			_buildErrorResponse(res, server, 403, "Forbidden");
 			return;
 		}
 
@@ -151,23 +148,20 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 			std::string listing = _buildAutoindex(fspath, req.getUri());
 			if (listing.empty())
 			{
-				res.setStatus(403, "Forbidden");
-				res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+				_buildErrorResponse(res, server, 403, "Forbidden");
 				return;
 			}
 			res.setStatus(200, "OK");
 			res.setBody(listing, "text/html");
 			return;
 		}
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 403, "Forbidden");
 		return;
 	}
-	res.setStatus(404, "Not Found");
-	res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", "text/html");
+	_buildErrorResponse(res, server, 404, "Not Found");
 }
 
-void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
+void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const
 {
 	if (!loc.upload_dir.empty())
 	{
@@ -189,16 +183,14 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 
 		if (!ofs.is_open())
 		{
-			res.setStatus(500, "Internal Server Error");
-			res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
+			_buildErrorResponse(res, server, 500, "Internal Server Error");
 			return;
 		}
 
 		ofs.write(req.getBody().c_str(), static_cast<std::streamsize>(req.getBody().size()));
 		if (!ofs)
 		{
-			res.setStatus(500, "Internal Server Error");
-			res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
+			_buildErrorResponse(res, server, 500, "Internal Server Error");
 			return;
 		}
 
@@ -211,14 +203,13 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 	res.setBody("", "text/plain");
 }
 
-void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
+void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const
 {
 	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
 
 	if (fspath.empty())
 	{
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 403, "Forbidden");
 		return ;
 	}
 
@@ -226,30 +217,24 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 
 	if (stat(fspath.c_str(), &st) != 0)
 	{
-		res.setStatus(404, "Not Found");
-		res.setBody("<html><body><h1>404 Not Found</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 404, "Not Found");
 		return;
 	}
 
 	if (!S_ISREG(st.st_mode))
 	{
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		_buildErrorResponse(res, server, 403, "Forbidden");
 		return;
 	}
 
 	errno = 0;
 	if (std::remove(fspath.c_str()) != 0)
 	{
-		if (errno == EACCES || errno == EPERM)
-		{
-			res.setStatus(403, "Forbidden");
-			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		if (errno == EACCES || errno == EPERM) {
+			_buildErrorResponse(res, server, 403, "Forbidden");
 		}
-		else
-		{
-			res.setStatus(500, "Internal Server Error");
-			res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
+		else {
+			_buildErrorResponse(res, server, 500, "Internal Server Error");
 		}
 		return;
 	}
@@ -346,11 +331,11 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	}
 
 	if (req.getMethod() == "GET")
-		_buildGetResponse(res, req, *loc);
+		_buildGetResponse(res, req, *loc, server);
 	else if (req.getMethod() == "POST")
-		_buildPostResponse(res, req, *loc);
+		_buildPostResponse(res, req, *loc, server);
 	else if (req.getMethod() == "DELETE")
-		_buildDeleteResponse(res, req, *loc);
+		_buildDeleteResponse(res, req, *loc, server);
 	else
 		_buildErrorResponse(res, server, 501, "Not Implemented");
 
