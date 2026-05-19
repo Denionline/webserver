@@ -1,3 +1,5 @@
+#include "Config.hpp"
+#include "Error.hpp"
 #include <ConfigValidator.hpp>
 #include <string>
 
@@ -69,6 +71,7 @@ void ConfigValidator::validateServer(const ServerConfig& srv, size_t idx) const
 	checkPort(srv.port, ctx);
 	checkMaxBodySize(srv.client_max_body_size, ctx);
 	checkErrorPages(srv.error_pages, ctx);
+	checkServerRoot(srv, ctx);
 	checkAtLeastOneLocation(srv, ctx);
 	checkNoDuplicateLocations(srv, ctx);
 	for (size_t li = 0; li < srv.locations.size(); ++li)
@@ -147,6 +150,14 @@ void ConfigValidator::checkErrorPages(const std::map<int, std::string>& pages, c
 	}
 }
 
+void ConfigValidator::checkServerRoot(const ServerConfig& srv, const std::string& ctx) const
+{
+	if (srv.root.empty())
+		return ;
+	if (!startsWith(srv.root, "/"))
+		throw ConfigException(ctx + ": server-level 'root' path '" + srv.root + "' must be an absolute path starting with '/'");
+}
+
 void ConfigValidator::checkAtLeastOneLocation(const ServerConfig& srv, const std::string& ctx) const
 {
 	if (srv.locations.empty())
@@ -204,7 +215,7 @@ void ConfigValidator::checkRedirectXorContent(const LocationConfig& loc, const s
 	}
 	else
 		if (loc.root.empty())
-			throw ConfigException(ctx + ": non-redirect location must define 'root'");
+			throw ConfigException(ctx + ": non-redirect location must define 'root' (or set a server-level 'root' as a default)");
 }
 
 void ConfigValidator::checkRoot(const std::string& root, const std::string& ctx) const
