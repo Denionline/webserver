@@ -11,7 +11,10 @@
 #include <fstream>
 #include <sstream>
 #include <ctime>
+#include <cstddef>
 #include <cstdio>
+#include <cerrno>
+#include <fcntl.h>
 
 class HttpHandler {
 	private:
@@ -23,6 +26,7 @@ class HttpHandler {
 		void					_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const;
 		std::string				_buildFsPath(const std::string& root, const std::string& locationPath, const std::string& requestUri) const;
 		std::string				_buildAutoindex(const std::string& fspath, const std::string& uri) const;
+		std::string				_normalisePath(const std::string& path) const;
 
 	public:
 		HttpHandler();

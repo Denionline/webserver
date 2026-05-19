@@ -1,7 +1,4 @@
 #include "HttpHandler.hpp"
-#include <fcntl.h>
-#include <sstream>
-#include <string>
 
 static bool entryLess(const std::string& a, const std::string& b)
 {
@@ -93,6 +90,14 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
 {
 	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
+
+	if (fspath.empty())
+	{
+		res.setStatus(403, "Forbidden");
+		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		return ;
+	}
+
 	struct stat st;
 
 	if (stat(fspath.c_str(), &st) != 0)
@@ -209,6 +214,14 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
 {
 	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
+
+	if (fspath.empty())
+	{
+		res.setStatus(403, "Forbidden");
+		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		return ;
+	}
+
 	struct stat st;
 
 	if (stat(fspath.c_str(), &st) != 0)
@@ -225,15 +238,24 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 		return;
 	}
 
+	errno = 0;
 	if (std::remove(fspath.c_str()) != 0)
 	{
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		if (errno == EACCES || errno == EPERM)
+		{
+			res.setStatus(403, "Forbidden");
+			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		}
+		else
+		{
+			res.setStatus(500, "Internal Server Error");
+			res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
+		}
 		return;
 	}
 
-	res.setStatus(200, "OK");
-	res.setBody("File deleted.\n", "text/plain");
+	res.setStatus(204, "No Content");
+	res.setBody("", "text/plain");
 }
 
 HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer)
@@ -259,7 +281,41 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	if (!loc->redirect.empty())
 	{
 		std::map<int, std::string>::const_iterator it = loc->redirect.begin();
-		res.setStatus(it->first, "Moved");
+		std::string reason;
+		switch (it->first)
+		{
+			case 301:
+			{
+				reason = "Moved Permanently";
+				break ;
+			}
+			case 302:
+			{
+				reason = "Found";
+				break ;
+			}
+			case 303:
+			{
+				reason = "See Other";
+				break ;
+			}
+			case 307:
+			{
+				reason = "Temporary Redirect";
+				break ;
+			}
+			case 308:
+			{
+				reason = "Permanent Redirect";
+				break ;
+			}
+			default:
+			{
+				reason = "Redirect";
+				break ;
+			}
+		}
+		res.setStatus(it->first, reason);
 		res.setHeader("Location", it->second);
 		res.setBody("", "text/plain");
 		return res;
@@ -278,7 +334,14 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	if (!methodOk)
 	{
 		_buildErrorResponse(res, server, 405, "Method Not Allowed");
-		res.setHeader("Allow", "GET, POST, DELETE");
+		std::string allow;
+		for (size_t i = 0; i < loc->methods.size(); ++i)
+		{
+			if (i > 0)
+				allow += ", ";
+			allow += loc->methods[i];
+		}
+		res.setHeader("Allow", allow);
 		return res;
 	}
 
@@ -334,11 +397,19 @@ std::string HttpHandler::_buildFsPath(const std::string& root, const std::string
 
 	if (rel.empty() || rel[0] != '/')
 		rel = "/" + rel;
+	rel = _normalisePath(rel);
 
 	std::string		path = root + rel;
 
 	if (path.size() > 1 && path[path.size() - 1] == '/')
 		path.erase(path.size() - 1);
+	if (path != root)
+	{
+		std::string		expectedPrefix = root + "/";
+
+		if (path.compare(0, expectedPrefix.size(), expectedPrefix) != 0)
+			return ("");
+	}
 	return (path);
 }
 
@@ -404,4 +475,44 @@ std::string HttpHandler::_buildAutoindex(const std::string& fspath, const std::s
 			<< "</body>\n"
 			<< "</html>\n";
 	return (html.str());
+}
+
+std::string HttpHandler::_normalisePath(const std::string& path) const
+{
+	std::vector<std::string>	stack;
+	size_t						i = 0;
+
+	while (i < path.size())
+	{
+		if (path[i] == '/')
+		{
+			++i;
+			continue ;
+		}
+
+		size_t			start = i;
+
+		while (i < path.size() && path[i] != '/')
+			++i;
+
+		std::string		seg = path.substr(start, i - start);
+
+		if (seg == ".")
+			continue ;
+		else if (seg == "..")
+		{
+			if (!stack.empty())
+				stack.pop_back();
+		}
+		else
+			stack.push_back(seg);
+	}
+	if (stack.empty())
+		return ("/");
+
+	std::string					result;
+
+	for (size_t j = 0; j < stack.size(); ++j)
+		result += "/" + stack[j];
+	return (result);
 }
