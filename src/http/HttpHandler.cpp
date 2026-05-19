@@ -1,6 +1,4 @@
 #include "HttpHandler.hpp"
-#include <cstddef>
-#include <string>
 
 static bool entryLess(const std::string& a, const std::string& b)
 {
@@ -216,6 +214,14 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc) const
 {
 	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
+
+	if (fspath.empty())
+	{
+		res.setStatus(403, "Forbidden");
+		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		return ;
+	}
+
 	struct stat st;
 
 	if (stat(fspath.c_str(), &st) != 0)
@@ -232,15 +238,24 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 		return;
 	}
 
+	errno = 0;
 	if (std::remove(fspath.c_str()) != 0)
 	{
-		res.setStatus(403, "Forbidden");
-		res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		if (errno == EACCES || errno == EPERM)
+		{
+			res.setStatus(403, "Forbidden");
+			res.setBody("<html><body><h1>403 Forbidden</h1></body></html>\n", "text/html");
+		}
+		else
+		{
+			res.setStatus(500, "Internal Server Error");
+			res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
+		}
 		return;
 	}
 
-	res.setStatus(200, "OK");
-	res.setBody("File deleted.\n", "text/plain");
+	res.setStatus(204, "No Content");
+	res.setBody("", "text/plain");
 }
 
 HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer)

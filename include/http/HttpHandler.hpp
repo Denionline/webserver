@@ -11,7 +11,9 @@
 #include <fstream>
 #include <sstream>
 #include <ctime>
+#include <cstddef>
 #include <cstdio>
+#include <cerrno>
 #include <fcntl.h>
 
 class HttpHandler {
