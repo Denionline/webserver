@@ -266,7 +266,41 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	if (!loc->redirect.empty())
 	{
 		std::map<int, std::string>::const_iterator it = loc->redirect.begin();
-		res.setStatus(it->first, "Moved");
+		std::string reason;
+		switch (it->first)
+		{
+			case 301:
+			{
+				reason = "Moved Permanently";
+				break ;
+			}
+			case 302:
+			{
+				reason = "Found";
+				break ;
+			}
+			case 303:
+			{
+				reason = "See Other";
+				break ;
+			}
+			case 307:
+			{
+				reason = "Temporary Redirect";
+				break ;
+			}
+			case 308:
+			{
+				reason = "Permanent Redirect";
+				break ;
+			}
+			default:
+			{
+				reason = "Redirect";
+				break ;
+			}
+		}
+		res.setStatus(it->first, reason);
 		res.setHeader("Location", it->second);
 		res.setBody("", "text/plain");
 		return res;
@@ -285,7 +319,14 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	if (!methodOk)
 	{
 		_buildErrorResponse(res, server, 405, "Method Not Allowed");
-		res.setHeader("Allow", "GET, POST, DELETE");
+		std::string allow;
+		for (size_t i = 0; i < loc->methods.size(); ++i)
+		{
+			if (i > 0)
+				allow += ", ";
+			allow += loc->methods[i];
+		}
+		res.setHeader("Allow", allow);
 		return res;
 	}
 
