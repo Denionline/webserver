@@ -1,3 +1,4 @@
+#include "ConfigTokenizer.hpp"
 #include <ConfigParser.hpp>
 
 ConfigParser::ConfigParser(const std::vector<Token>& tokens) : _tokens(tokens), _pos(0) {}
@@ -102,12 +103,22 @@ ServerConfig ConfigParser::parseServer()
 			parseErrorPageDirective(srv);
 		else if (keyword == "client_max_body_size")
 			parseClientMaxBodySizeDirective(srv);
+		else if (keyword == "root")
+			parseRootDirective(srv);
 		else if (keyword == "location")
 			srv.locations.push_back(parseLocation());
 		else
 			throw ConfigException(errorMsg("unknown server directive '" + keyword + "'", peek().line));
 	}
 	expect(TOKEN_RBRACE, "server block");
+	if (!srv.root.empty())
+	{
+		for (size_t i = 0; i < srv.locations.size(); ++i)
+		{
+			if (srv.locations[i].root.empty() && srv.locations[i].redirect.empty())
+				srv.locations[i].root = srv.root;
+		}
+	}
 	return (srv);
 }
 
@@ -238,6 +249,13 @@ void ConfigParser::parseClientMaxBodySizeDirective(ServerConfig& srv)
 	const Token&	val = expect(TOKEN_WORD, "client_max_body_size directive");
 	srv.client_max_body_size = parseSize(val.value, val.line);
 	expect(TOKEN_SEMICOLON, "client_max_body_size directive");
+}
+
+void ConfigParser::parseRootDirective(ServerConfig& srv)
+{
+	advance();
+	srv.root = expect(TOKEN_WORD, "root directive").value;
+	expect(TOKEN_SEMICOLON, "root directive");
 }
 
 void ConfigParser::parseRootDirective(LocationConfig& loc)

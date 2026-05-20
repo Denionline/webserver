@@ -27,6 +27,7 @@ class ConfigParser
 		void						parseServerNameDirective(ServerConfig& srv);
 		void						parseErrorPageDirective(ServerConfig& srv);
 		void						parseClientMaxBodySizeDirective(ServerConfig& srv);
+		void						parseRootDirective(ServerConfig& srv);
 
 		void						parseRootDirective(LocationConfig& loc);
 		void						parseIndexDirective(LocationConfig& loc);

@@ -21,6 +21,7 @@ class ConfigValidator
 		void				checkPort(int port, const std::string& ctx) const;
 		void				checkMaxBodySize(size_t size, const std::string& ctx) const;
 		void				checkErrorPages(const std::map<int, std::string>& pages, const std::string& ctx) const;
+		void				checkServerRoot(const ServerConfig& srv, const std::string& ctx) const;
 		void				checkAtLeastOneLocation(const ServerConfig& srv, const std::string& ctx) const;
 		void				checkNoDuplicateLocations(const ServerConfig& srv, const std::string& ctx) const;
 
