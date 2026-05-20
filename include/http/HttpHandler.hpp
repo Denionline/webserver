@@ -3,6 +3,7 @@
 #include "HttpResponse.hpp"
 #include "HttpRequest.hpp"
 #include "Config.hpp"
+#include "CgiHandler.hpp"
 
 #include <string>
 #include <algorithm>
@@ -27,6 +28,7 @@ class HttpHandler {
 		std::string				_buildFsPath(const std::string& root, const std::string& locationPath, const std::string& requestUri) const;
 		std::string				_buildAutoindex(const std::string& fspath, const std::string& uri) const;
 		std::string				_normalisePath(const std::string& path) const;
+		void					_executeCgi(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server, const std::string& fspath, const std::string& interpreter) const;
 
 	public:
 		HttpHandler();
