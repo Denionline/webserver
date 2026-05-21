@@ -67,8 +67,7 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 
 	if (it != server.error_pages.end())
 	{
-		std::ifstream ifs(it->second.c_str());
-
+		std::ifstream ifs((server.root + it->second).c_str());
 		if (ifs.is_open())
 		{
 			std::ostringstream contents;
@@ -178,7 +177,7 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 			filename = "upload_" + ts.str();
 		}
 
-		std::string dest = loc.root + loc.upload_dir + "/" + filename;
+		std::string dest = loc.upload_dir + "/" + filename;
 		std::ofstream ofs(dest.c_str(), std::ios::binary);
 
 		if (!ofs.is_open())
