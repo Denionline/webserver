@@ -177,7 +177,7 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 			filename = "upload_" + ts.str();
 		}
 
-		std::string dest = loc.upload_dir + "/" + filename;
+		std::string dest = loc.root + loc.upload_dir + "/" + filename;
 		std::ofstream ofs(dest.c_str(), std::ios::binary);
 
 		if (!ofs.is_open())
