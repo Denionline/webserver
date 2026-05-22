@@ -357,10 +357,9 @@
 				<div class="shadow-blob"></div>
 			</div>
 
-			<h1 class="headline">HTTP Method POST Lab</h1>
+			<h1 class="headline">HTTP Method POST</h1>
 			<p class="subline">
-				Verifique se o buffering e os códigos de resposta do seu Webserv estão
-				resilientes.
+				Verify that Webserv handles buffering and response codes correctly.
 			</p>
 
 			<div class="tester-container">
@@ -384,29 +383,28 @@
 							<line x1="16" y1="17" x2="8" y2="17"></line>
 							<polyline points="10 9 9 9 8 9"></polyline>
 						</svg>
-						Texto Simples / Key-Value
+						Plain Text / Key-Value
 					</h2>
 					<form id="form-text">
 						<div class="form-group">
-							<label for="txt-filename">Nome do Arquivo Virtual (URI)</label>
+							<label for="txt-filename">Virtual File Name (URI)</label>
 							<input
 								type="text"
 								id="txt-filename"
-								value="dados_teste.txt"
 								placeholder="Ex: info.txt"
 								required
 							/>
 						</div>
 						<div class="form-group">
-							<label for="txt-content">Conteúdo do Corpo (Body)</label>
+							<label for="txt-content">Body Content</label>
 							<textarea
 								id="txt-content"
 								rows="4"
-								placeholder="Escreva o conteúdo que será encapsulado no corpo do POST..."
+								placeholder="Write the content to include in the POST body..."
 								required
 							></textarea>
 						</div>
-						<button type="submit" class="btn-submit">Disparar POST</button>
+						<button type="submit" class="btn-submit">Create file</button>
 					</form>
 				</div>
 
@@ -426,12 +424,12 @@
 							<polyline points="17 8 12 3 7 8"></polyline>
 							<line x1="12" y1="3" x2="12" y2="15"></line>
 						</svg>
-						Upload de Arquivo (Mecanismo de Buffering)
+						File Upload
 					</h2>
 					<div class="form-group">
-						<label>Arraste ou Selecione um arquivo real</label>
+						<label>Drag or select a real file</label>
 						<div class="drop-zone" id="drop-zone">
-							<span>Clique para selecionar ou solte o arquivo aqui</span>
+							<span>Click to select or drop a file here</span>
 							<input type="file" id="file-input" style="display: none" />
 						</div>
 						<div
@@ -445,7 +443,7 @@
 						></div>
 					</div>
 					<button id="btn-upload" class="btn-submit" disabled>
-						Enviar Arquivo Binário
+						Upload File
 					</button>
 				</div>
 			</div>
@@ -456,7 +454,7 @@
 					<span id="response-status">---</span>
 				</div>
 				<div class="console-output" id="console-output">
-					> Aguardando requisições...
+					> Waiting for requests...
 				</div>
 			</div>
 		</div>
@@ -474,15 +472,14 @@
 					headerStr += `${key}: ${val}\n`;
 				});
 
-				consoleOutput.innerText = `[Headers Recebidos]\n${headerStr}\n[Corpo da Resposta]\n${body}`;
+				consoleOutput.innerText = `[Received Headers]\n${headerStr}\n[Response Body]\n${body}`;
 			}
 
 			function logError(err) {
-				responseStatus.innerHTML = `<span class="status-badge status-5xx">FALHA</span>`;
-				consoleOutput.innerText = `Erro na Conexão / Request rejeitado:\n${err.message}`;
+				responseStatus.innerHTML = `<span class="status-badge status-5xx">FAIL</span>`;
+				consoleOutput.innerText = `Connection error / Request rejected:\n${err.message}`;
 			}
 
-			// 1. Lógica do Envio de Texto Simples
 			document
 				.getElementById("form-text")
 				.addEventListener("submit", function (e) {
@@ -490,7 +487,7 @@
 					const filename = document.getElementById("txt-filename").value;
 					const content = document.getElementById("txt-content").value;
 
-					consoleOutput.innerText = "> Enviando Payload de Texto...";
+					consoleOutput.innerText = "> Sending text payload...";
 
 					fetch(`/upload/${filename}`, {
 						method: "POST",
@@ -508,7 +505,6 @@
 						.catch((err) => logError(err));
 				});
 
-			// 2. Lógica do Upload de Arquivo Bruto (Binary stream)
 			const dropZone = document.getElementById("drop-zone");
 			const fileInput = document.getElementById("file-input");
 			const btnUpload = document.getElementById("btn-upload");
@@ -541,14 +537,14 @@
 			function handleFileSelection(file) {
 				if (!file) return;
 				selectedFile = file;
-				fileInfo.innerText = `Arquivo pronto: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+				fileInfo.innerText = `File ready: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
 				btnUpload.disabled = false;
 			}
 
 			btnUpload.addEventListener("click", () => {
 				if (!selectedFile) return;
 
-				consoleOutput.innerText = `> Transmitindo binário via Stream (Tamanho: ${selectedFile.size} bytes)...`;
+				consoleOutput.innerText = `> Streaming binary (Size: ${selectedFile.size} bytes)...`;
 
 				fetch(`/upload/${selectedFile.name}`, {
 					method: "POST",
