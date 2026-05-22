@@ -68,6 +68,8 @@ FILES				+= HttpParser
 FILES				+= HttpRequest
 FILES				+= HttpResponse
 FILES				+= HttpHandler
+#CGI
+FILES				+= CgiHandler
 #Utils
 FILES				+= SignalHandler
 

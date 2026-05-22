@@ -5,6 +5,18 @@ static bool entryLess(const std::string& a, const std::string& b)
 	return (a < b);
 }
 
+static bool isCgiRequest(const LocationConfig& loc, const std::string& fspath)
+{
+	if (fspath.empty())
+		return (false);
+	if (CgiHandler::findInterpreter(loc, fspath).empty())
+		return (false);
+	
+	struct stat st;
+
+	return (stat(fspath.c_str(), &st) == 0 && S_ISREG(st.st_mode));
+}
+
 HttpHandler::HttpHandler()
 {
 }
@@ -294,9 +306,7 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 		res.setBody("File uploaded: " + filename + "\n", "text/plain");
 		return;
 	}
-
-	res.setStatus(204, "No Content");
-	res.setBody("", "text/plain");
+	_buildErrorResponse(res, server, 500, "Internal Server Error");
 }
 
 void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const
@@ -339,7 +349,7 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 	res.setBody("", "text/plain");
 }
 
-HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer)
+HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer, CgiStartResult* cgiOut)
 {
 	HttpResponse res;
 
@@ -426,6 +436,24 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		return res;
 	}
 
+	if (req.getMethod() == "GET" || req.getMethod() == "POST")
+	{
+		std::string fspath = _buildFsPath(loc->root, loc->path, req.getPath());
+		if (isCgiRequest(*loc, fspath))
+		{
+			std::string interpreter = CgiHandler::findInterpreter(*loc, fspath);
+			if (cgiOut != NULL)
+			{
+				CgiHandler cgi(req, server, *loc, fspath, interpreter);
+
+				*cgiOut = cgi.start();
+				return (res);
+			}
+			CgiHandler cgi(req, server, *loc, fspath, interpreter);
+			cgi.execute(res);
+			return (res);
+		}
+	}
 	if (req.getMethod() == "GET")
 		_buildGetResponse(res, req, *loc, server);
 	else if (req.getMethod() == "POST")
@@ -546,8 +574,8 @@ std::string HttpHandler::_buildAutoindex(const std::string& fspath, const std::s
 		}
 		else
 		{
-			display = name + "";
-			href = base + name + "";
+			display = name;
+			href = base + name;
 		}
 		html << "<a href=\"" << href << "\">" << display << "</a>\n";
 	}

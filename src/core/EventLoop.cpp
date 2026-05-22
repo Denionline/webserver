@@ -129,6 +129,34 @@ void EventLoop::AddingSocketsConnection(Socket& socket, int epollFd)
 
 void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 {
+	std::map<int, int>::iterator			cgiIt = _cgiFdToClientFd.find(fd);
+
+	if (cgiIt != _cgiFdToClientFd.end())
+	{
+		int										clientFd = cgiIt->second;
+		std::map<int, Connection*>::iterator	connIt = _connections.find(clientFd);
+
+		if (connIt == _connections.end())
+		{
+			epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
+			close(fd);
+			_cgiFdToClientFd.erase(cgiIt);
+			return ;
+		}
+
+		Connection*								conn = connIt->second;
+
+		conn->doCgiRead();
+		if (conn->getState() != STATE_CGI)
+		{
+			epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
+			_cgiFdToClientFd.erase(cgiIt);
+		}
+		if (conn->getState() == STATE_DISCONNECTING)
+			closeConnection(clientFd, epollFd);
+		return ;
+	}
+
 	std::map<int, Connection*>::iterator	it = _connections.find(fd);
 
 	if (it == _connections.end())
@@ -140,7 +168,27 @@ void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 	{
 		conn->doRead();
 		if (conn->getState() == STATE_PROCESSING)
-			conn->doProcess(_cfg);
+		{
+			CgiStartResult	cgiResult = conn->doProcess(_cfg);
+
+			if (cgiResult.ok)
+			{
+				struct epoll_event	pipeEv;
+
+				pipeEv.events = EPOLLIN;
+				pipeEv.data.fd = cgiResult.stdoutFd;
+				if (epoll_ctl(epollFd, EPOLL_CTL_ADD, cgiResult.stdoutFd, &pipeEv) == 0)
+					_cgiFdToClientFd[cgiResult.stdoutFd] = fd;
+				else
+				{
+					close(cgiResult.stdoutFd);
+					kill(cgiResult.pid, SIGKILL);
+					waitpid(cgiResult.pid, NULL, 0);
+					conn->doCgiTimeout();
+				}
+				return ;
+			}
+		}
 		if (conn->getState() == STATE_WRITING && (events & EPOLLOUT))
 			conn->doWrite();
 	}
@@ -159,7 +207,20 @@ void EventLoop::closeConnection(int fd, int epollFd)
 
 	if (it != _connections.end())
 	{
-		delete it->second;
+		Connection*		conn = it->second;
+
+		if (conn->getState() == STATE_CGI)
+		{
+			int		pipeFd = conn->getCgiFd();
+
+			if (pipeFd >= 0)
+			{
+				epoll_ctl(epollFd, EPOLL_CTL_DEL, pipeFd, NULL);
+				_cgiFdToClientFd.erase(pipeFd);
+			}
+			conn->doCgiTimeout();
+		}
+		delete conn;
 		_connections.erase(it);
 	}
 	if (_activeClients.count(fd))
@@ -175,16 +236,38 @@ void EventLoop::checkTimeouts(int epollFd)
 {
 	time_t									now = std::time(NULL);
 	std::vector<int>						toClose;
+	std::vector<int>						timedOutPipes;
 	std::map<int, Connection*>::iterator	it;
 
 	for (it = _connections.begin(); it != _connections.end(); ++it)
 	{
+		Connection*		conn = it->second;
+
+		if (conn->getState() == STATE_CGI)
+		{
+			if ((now - conn->getCgiStart()) > static_cast<time_t>(CGI_TIMEOUT_SECONDS))
+			{
+				std::cout << "CGI timed out on client fd=" << it->first << " after " << CGI_TIMEOUT_SECONDS << "s." << std::endl;
+
+				int pipeFd = conn->getCgiFd();
+
+				if (pipeFd >= 0)
+				{
+					epoll_ctl(epollFd, EPOLL_CTL_DEL, pipeFd, NULL);
+					timedOutPipes.push_back(pipeFd);
+				}
+				conn->doCgiTimeout();
+			}
+			continue ;
+		}
 		if (it->second->isTimedOut(now, TIMEOUT_SECONDS))
 		{
 			std::cout << "Client fd=" << it->first << " timed out after " << TIMEOUT_SECONDS << "s." << std::endl;
 			toClose.push_back(it->first);
 		}
 	}
+	for (size_t i = 0; i < timedOutPipes.size(); ++i)
+		_cgiFdToClientFd.erase(timedOutPipes[i]);
 	for (size_t i = 0; i < toClose.size(); ++i)
 		closeConnection(toClose[i], epollFd);
 }

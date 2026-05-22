@@ -3,6 +3,7 @@
 #include "HttpResponse.hpp"
 #include "HttpRequest.hpp"
 #include "Config.hpp"
+#include "CgiHandler.hpp"
 
 #include <string>
 #include <algorithm>
@@ -32,6 +33,6 @@ class HttpHandler {
 		HttpHandler();
 		~HttpHandler();
 
-		HttpResponse			handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer);
+		HttpResponse			handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer, CgiStartResult* cgiOut);
 		static std::string		getMime(const std::string& path);
 };
