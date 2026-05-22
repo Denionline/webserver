@@ -306,9 +306,7 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 		res.setBody("File uploaded: " + filename + "\n", "text/plain");
 		return;
 	}
-
-	res.setStatus(204, "No Content");
-	res.setBody("", "text/plain");
+	_buildErrorResponse(res, server, 500, "Internal Server Error");
 }
 
 void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const
