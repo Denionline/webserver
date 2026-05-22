@@ -5,6 +5,18 @@ static bool entryLess(const std::string& a, const std::string& b)
 	return (a < b);
 }
 
+static bool isCgiRequest(const LocationConfig& loc, const std::string& fspath)
+{
+	if (fspath.empty())
+		return (false);
+	if (CgiHandler::findInterpreter(loc, fspath).empty())
+		return (false);
+	
+	struct stat st;
+
+	return (stat(fspath.c_str(), &st) == 0 && S_ISREG(st.st_mode));
+}
+
 HttpHandler::HttpHandler()
 {
 }
@@ -108,13 +120,6 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 	if (S_ISREG(st.st_mode))
 	{
-		std::string interpreter = CgiHandler::findInterpreter(loc, fspath);
-		if (!interpreter.empty())
-		{
-			_executeCgi(res, req, loc, server, fspath, interpreter);
-			return ;
-		}
-
 		std::ifstream ifs(fspath.c_str(), std::ios::binary);
 		if (!ifs.is_open())
 		{
@@ -170,21 +175,6 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const
 {
-	std::string fspath = _buildFsPath(loc.root, loc.path, req.getPath());
-	if (!fspath.empty())
-	{
-		std::string interpreter = CgiHandler::findInterpreter(loc, fspath);
-		if (!interpreter.empty())
-		{
-			struct stat st;
-			if (stat(fspath.c_str(), &st) == 0 && S_ISREG(st.st_mode))
-			{
-				_executeCgi(res, req, loc, server, fspath, interpreter);
-				return ;
-			}
-		}
-	}
-
 	if (!loc.upload_dir.empty())
 	{
 		std::string filename = req.getUri();
@@ -265,7 +255,7 @@ void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req
 	res.setBody("", "text/plain");
 }
 
-HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer)
+HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cfg, const ServerConfig& defaultServer, CgiStartResult* cgiOut)
 {
 	HttpResponse res;
 
@@ -352,6 +342,24 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		return res;
 	}
 
+	if (req.getMethod() == "GET" || req.getMethod() == "POST")
+	{
+		std::string fspath = _buildFsPath(loc->root, loc->path, req.getPath());
+		if (isCgiRequest(*loc, fspath))
+		{
+			std::string interpreter = CgiHandler::findInterpreter(*loc, fspath);
+			if (cgiOut != NULL)
+			{
+				CgiHandler cgi(req, server, *loc, fspath, interpreter);
+
+				*cgiOut = cgi.start();
+				return (res);
+			}
+			CgiHandler cgi(req, server, *loc, fspath, interpreter);
+			cgi.execute(res);
+			return (res);
+		}
+	}
 	if (req.getMethod() == "GET")
 		_buildGetResponse(res, req, *loc, server);
 	else if (req.getMethod() == "POST")
@@ -472,8 +480,8 @@ std::string HttpHandler::_buildAutoindex(const std::string& fspath, const std::s
 		}
 		else
 		{
-			display = name + "";
-			href = base + name + "";
+			display = name + "/";
+			href = base + name + "/";
 		}
 		html << "<a href=\"" << href << "\">" << display << "</a>\n";
 	}
@@ -522,10 +530,4 @@ std::string HttpHandler::_normalisePath(const std::string& path) const
 	for (size_t j = 0; j < stack.size(); ++j)
 		result += "/" + stack[j];
 	return (result);
-}
-
-void HttpHandler::_executeCgi(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server, const std::string& fspath, const std::string& interpreter) const
-{
-	CgiHandler	cgi(req, server, loc, fspath, interpreter);
-	cgi.execute(res);
 }

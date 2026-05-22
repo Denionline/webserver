@@ -5,6 +5,7 @@
 #include "HttpParser.hpp"
 #include <Connection.hpp>
 #include <SignalHandler.hpp>
+#include <CgiHandler.hpp>
 
 #include <vector>
 #include <sys/socket.h>
@@ -35,6 +36,7 @@ private:
 	const Config&				_cfg;
 	const Server				_server;
 	std::map<int, Connection*>	_connections;
+	std::map<int, int>			_cgiFdToClientFd;
 
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);

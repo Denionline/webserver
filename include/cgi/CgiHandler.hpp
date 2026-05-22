@@ -18,6 +18,15 @@
 # define CGI_TIMEOUT_SECONDS	10
 # define CGI_READ_CHUNKS		4096
 
+struct CgiStartResult
+{
+	int		stdoutFd;
+	pid_t	pid;
+	bool	ok;
+
+	CgiStartResult() : stdoutFd(-1), pid(-1), ok(false) {}
+};
+
 class CgiHandler
 {
 	private:
@@ -28,13 +37,15 @@ class CgiHandler
 		std::string					_interpreter;
 		std::vector<std::string>	_buildEnvStrings() const;
 		std::string					_scriptDir() const;
-		void						_parseCgiOutput(HttpResponse& res, const std::string& output) const;
+		void						_buildArgv(char* argv[3], std::string& interpStr, std::string& fpathStr) const;
 
 	public:
 									CgiHandler(	const HttpRequest& req, const ServerConfig& server, const LocationConfig& loc,
 												const std::string& fspath, const std::string& interpreter);
 									~CgiHandler();
+		CgiStartResult				start() const;
 		void						execute(HttpResponse& res) const;
+		void						parseCgiOutput(HttpResponse& res, const std::string& output) const;
 		static std::string			findInterpreter(const LocationConfig& loc, const std::string& fspath);
 };
 

@@ -4,6 +4,7 @@
 #include <Error.hpp>
 #include "HttpParser.hpp"
 #include "HttpHandler.hpp"
+#include <CgiHandler.hpp>
 
 #include <ctime>
 #include <sys/types.h>
@@ -19,6 +20,7 @@ enum ConnectionState
 {
 	STATE_READING,
 	STATE_PROCESSING,
+	STATE_CGI,
 	STATE_WRITING,
 	STATE_DISCONNECTING
 };
@@ -33,6 +35,10 @@ class Connection
 		size_t					_writePos;
 		std::string				_writeBuf;
 		HttpParser				_parser;
+		int						_cgiFd;
+		pid_t					_cgiPid;
+		time_t					_cgiStart;
+		std::string				_cgiOutput;
 
 		void					_buildParseErrorResponse();
 		void					resetForNextRequest();
@@ -47,6 +53,12 @@ class Connection
 		time_t					getLastActivity() const;
 		bool					isTimedOut(time_t now, int timeoutSeconds) const;
 		void					doRead();
-		void					doProcess(const Config& cfg);
+		CgiStartResult			doProcess(const Config& cfg);
 		void					doWrite();
+		void					doCgiRead();
+		void					doCgiFinish();
+		void					doCgiTimeout();
+		int						getCgiFd() const;
+		pid_t					getCgiPid() const;
+		time_t					getCgiStart() const;
 };
