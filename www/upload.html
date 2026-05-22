@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>webserv — HTTP POST Tester</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+			}
+
+			body {
+				font-family: "Nunito", sans-serif;
+				min-height: 100vh;
+				display: flex;
+				flex-direction: column;
+				background: linear-gradient(
+					170deg,
+					#c9e8f8 0%,
+					#a8d4f0 30%,
+					#d6edf9 70%,
+					#eaf5fc 100%
+				);
+				position: relative;
+			}
+
+			.clouds {
+				position: fixed;
+				inset: 0;
+				pointer-events: none;
+				z-index: 0;
+			}
+
+			.cloud {
+				position: absolute;
+				background: white;
+				border-radius: 999px;
+				opacity: 0.55;
+				filter: blur(18px);
+			}
+
+			.cloud-1 {
+				width: 320px;
+				height: 90px;
+				top: 5%;
+				left: -60px;
+				animation: drift 22s linear infinite;
+			}
+			.cloud-2 {
+				width: 200px;
+				height: 60px;
+				top: 18%;
+				right: -40px;
+				animation: drift 30s linear infinite reverse;
+			}
+			.cloud-3 {
+				width: 260px;
+				height: 75px;
+				top: 35%;
+				left: 5%;
+				animation: drift 26s linear infinite 4s;
+			}
+			.cloud-4 {
+				width: 180px;
+				height: 50px;
+				top: 12%;
+				left: 50%;
+				animation: drift 34s linear infinite 10s;
+				opacity: 0.35;
+			}
+
+			@keyframes drift {
+				from {
+					transform: translateX(0);
+				}
+				to {
+					transform: translateX(120px);
+				}
+			}
+
+			nav {
+				position: relative;
+				z-index: 10;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 1.25rem 2rem;
+			}
+
+			.logo {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				font-weight: 900;
+				font-size: 1.15rem;
+				color: #1a3a5c;
+				text-decoration: none;
+			}
+
+			.hero {
+				position: relative;
+				z-index: 1;
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: flex-start;
+				padding: 1rem 1rem 3rem;
+			}
+
+			.duck-container {
+				margin-bottom: 1rem;
+			}
+
+			.character {
+				font-size: clamp(60px, 10vw, 90px);
+				line-height: 1;
+				display: block;
+				animation: wobble 3.5s ease-in-out infinite;
+				filter: drop-shadow(0 12px 24px rgba(60, 110, 170, 0.25));
+				cursor: default;
+				text-align: center;
+			}
+
+			@keyframes wobble {
+				0%,
+				100% {
+					transform: rotate(-4deg) translateY(0);
+				}
+				30% {
+					transform: rotate(3deg) translateY(-8px);
+				}
+				60% {
+					transform: rotate(-2deg) translateY(-4px);
+				}
+			}
+
+			.shadow-blob {
+				width: 70px;
+				height: 10px;
+				background: rgba(80, 130, 180, 0.18);
+				border-radius: 50%;
+				filter: blur(6px);
+				margin: -2px auto 0;
+				animation: shadow-pulse 3.5s ease-in-out infinite;
+			}
+
+			@keyframes shadow-pulse {
+				0%,
+				100% {
+					transform: scaleX(1);
+					opacity: 0.7;
+				}
+				30% {
+					transform: scaleX(0.8);
+					opacity: 0.4;
+				}
+			}
+
+			.headline {
+				font-size: clamp(1.5rem, 3vw, 2rem);
+				font-weight: 900;
+				color: #162d48;
+				margin-top: 0.5rem;
+				letter-spacing: -0.5px;
+				text-align: center;
+			}
+
+			.subline {
+				font-size: 0.95rem;
+				color: #5a82a8;
+				margin-top: 0.2rem;
+				margin-bottom: 2rem;
+				font-weight: 600;
+				text-align: center;
+			}
+
+			/* Cards para os formulários de teste */
+			.tester-container {
+				display: flex;
+				gap: 2rem;
+				max-width: 900px;
+				width: 100%;
+				z-index: 2;
+				flex-wrap: wrap;
+				justify-content: center;
+			}
+
+			.card {
+				background: rgba(255, 255, 255, 0.85);
+				backdrop-filter: blur(8px);
+				-webkit-backdrop-filter: blur(8px);
+				border-radius: 24px;
+				padding: 2rem;
+				flex: 1;
+				min-width: 320px;
+				box-shadow: 0 8px 32px rgba(26, 58, 92, 0.08);
+				border: 1px solid rgba(255, 255, 255, 0.6);
+				display: flex;
+				flex-direction: column;
+			}
+
+			.card h2 {
+				font-size: 1.2rem;
+				font-weight: 900;
+				color: #1a3a5c;
+				margin-bottom: 1rem;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+
+			.form-group {
+				margin-bottom: 1.25rem;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+
+			label {
+				font-size: 0.85rem;
+				font-weight: 700;
+				color: #4a6b8c;
+			}
+
+			input[type="text"],
+			textarea {
+				font-family: "Nunito", sans-serif;
+				font-size: 0.9rem;
+				padding: 0.75rem;
+				border-radius: 12px;
+				border: 2px solid rgba(168, 212, 240, 0.4);
+				background: white;
+				color: #1a3a5c;
+				outline: none;
+				transition: border-color 0.2s;
+			}
+
+			input[type="text"]:focus,
+			textarea:focus {
+				border-color: #5a82a8;
+			}
+
+			.drop-zone {
+				border: 2px dashed #a8d4f0;
+				border-radius: 16px;
+				padding: 2rem;
+				text-align: center;
+				cursor: pointer;
+				background: rgba(255, 255, 255, 0.5);
+				transition:
+					background 0.2s,
+					border-color 0.2s;
+			}
+
+			.drop-zone:hover,
+			.drop-zone.drag-over {
+				background: #eaf5fc;
+				border-color: #5a82a8;
+			}
+
+			.btn-submit {
+				font-family: "Nunito", sans-serif;
+				font-size: 0.95rem;
+				font-weight: 700;
+				color: white;
+				background: #1a3a5c;
+				border: none;
+				border-radius: 12px;
+				padding: 0.75rem 1.5rem;
+				cursor: pointer;
+				box-shadow: 0 4px 12px rgba(26, 58, 92, 0.15);
+				transition:
+					transform 0.15s,
+					background 0.15s,
+					box-shadow 0.15s;
+				margin-top: auto;
+			}
+
+			.btn-submit:hover {
+				background: #11273f;
+				transform: translateY(-1px);
+				box-shadow: 0 6px 16px rgba(26, 58, 92, 0.25);
+			}
+
+			/* Console/Logger de resultados */
+			.console-card {
+				max-width: 900px;
+				width: 100%;
+				background: #111622;
+				color: #a8d4f0;
+				border-radius: 20px;
+				padding: 1.25rem;
+				margin-top: 2rem;
+				box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+				font-family: monospace;
+				font-size: 0.85rem;
+				z-index: 2;
+			}
+
+			.console-header {
+				display: flex;
+				justify-content: space-between;
+				color: #5a82a8;
+				border-bottom: 1px solid #1a2336;
+				padding-bottom: 0.5rem;
+				margin-bottom: 0.5rem;
+				font-weight: bold;
+			}
+
+			.console-output {
+				max-height: 150px;
+				overflow-y: auto;
+				white-space: pre-wrap;
+			}
+
+			.status-badge {
+				display: inline-block;
+				padding: 2px 6px;
+				border-radius: 4px;
+				font-weight: bold;
+			}
+			.status-2xx {
+				background: #1b4332;
+				color: #52b788;
+			}
+			.status-4xx,
+			.status-5xx {
+				background: #4c1c24;
+				color: #ff758f;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="clouds">
+			<div class="cloud cloud-1"></div>
+			<div class="cloud cloud-2"></div>
+			<div class="cloud cloud-3"></div>
+			<div class="cloud cloud-4"></div>
+		</div>
+
+		<nav>
+			<a href="/" class="logo">✦ webserv</a>
+		</nav>
+
+		<div class="hero">
+			<div class="duck-container">
+				<span class="character" title="Testing, testing...">🦆</span>
+				<div class="shadow-blob"></div>
+			</div>
+
+			<h1 class="headline">HTTP Method POST</h1>
+			<p class="subline">
+				Verify that Webserv handles buffering and response codes correctly.
+			</p>
+
+			<div class="tester-container">
+				<div class="card">
+					<h2>
+						<svg
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path
+								d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+							></path>
+							<polyline points="14 2 14 8 20 8"></polyline>
+							<line x1="16" y1="13" x2="8" y2="13"></line>
+							<line x1="16" y1="17" x2="8" y2="17"></line>
+							<polyline points="10 9 9 9 8 9"></polyline>
+						</svg>
+						Plain Text / Key-Value
+					</h2>
+					<form id="form-text">
+						<div class="form-group">
+							<label for="txt-filename">Virtual File Name (URI)</label>
+							<input
+								type="text"
+								id="txt-filename"
+								placeholder="Ex: info.txt"
+								required
+							/>
+						</div>
+						<div class="form-group">
+							<label for="txt-content">Body Content</label>
+							<textarea
+								id="txt-content"
+								rows="4"
+								placeholder="Write the content to include in the POST body..."
+								required
+							></textarea>
+						</div>
+						<button type="submit" class="btn-submit">Create file</button>
+					</form>
+				</div>
+
+				<div class="card">
+					<h2>
+						<svg
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"></path>
+							<polyline points="17 8 12 3 7 8"></polyline>
+							<line x1="12" y1="3" x2="12" y2="15"></line>
+						</svg>
+						File Upload
+					</h2>
+					<div class="form-group">
+						<label>Drag or select a real file</label>
+						<div class="drop-zone" id="drop-zone">
+							<span>Click to select or drop a file here</span>
+							<input type="file" id="file-input" style="display: none" />
+						</div>
+						<div
+							id="file-info"
+							style="
+								margin-top: 8px;
+								font-size: 0.85rem;
+								color: #1a3a5c;
+								font-weight: bold;
+							"
+						></div>
+					</div>
+					<button id="btn-upload" class="btn-submit" disabled>
+						Upload File
+					</button>
+				</div>
+			</div>
+
+			<div class="console-card">
+				<div class="console-header">
+					<span>HTTP RESPONSE CONSOLE</span>
+					<span id="response-status">---</span>
+				</div>
+				<div class="console-output" id="console-output">
+					> Waiting for requests...
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const consoleOutput = document.getElementById("console-output");
+			const responseStatus = document.getElementById("response-status");
+
+			function logResponse(status, statusText, headers, body) {
+				const isSuccess = status >= 200 && status < 300;
+				responseStatus.innerHTML = `<span class="status-badge ${isSuccess ? "status-2xx" : "status-4xx"}">${status} ${statusText}</span>`;
+
+				let headerStr = "";
+				headers.forEach((val, key) => {
+					headerStr += `${key}: ${val}\n`;
+				});
+
+				consoleOutput.innerText = `[Received Headers]\n${headerStr}\n[Response Body]\n${body}`;
+			}
+
+			function logError(err) {
+				responseStatus.innerHTML = `<span class="status-badge status-5xx">FAIL</span>`;
+				consoleOutput.innerText = `Connection error / Request rejected:\n${err.message}`;
+			}
+
+			document
+				.getElementById("form-text")
+				.addEventListener("submit", function (e) {
+					e.preventDefault();
+					const filename = document.getElementById("txt-filename").value;
+					const content = document.getElementById("txt-content").value;
+
+					consoleOutput.innerText = "> Sending text payload...";
+
+					fetch(`/upload/${filename}`, {
+						method: "POST",
+						headers: {"Content-Type": "text/plain"},
+						body: content,
+					})
+						.then(async (res) =>
+							logResponse(
+								res.status,
+								res.statusText,
+								res.headers,
+								await res.text(),
+							),
+						)
+						.catch((err) => logError(err));
+				});
+
+			const dropZone = document.getElementById("drop-zone");
+			const fileInput = document.getElementById("file-input");
+			const btnUpload = document.getElementById("btn-upload");
+			const fileInfo = document.getElementById("file-info");
+			let selectedFile = null;
+
+			dropZone.addEventListener("click", () => fileInput.click());
+
+			fileInput.addEventListener("change", (e) =>
+				handleFileSelection(e.target.files[0]),
+			);
+
+			dropZone.addEventListener("dragover", (e) => {
+				e.preventDefault();
+				dropZone.classList.add("drag-over");
+			});
+
+			dropZone.addEventListener("dragleave", () =>
+				dropZone.classList.remove("drag-over"),
+			);
+
+			dropZone.addEventListener("drop", (e) => {
+				e.preventDefault();
+				dropZone.classList.remove("drag-over");
+				if (e.dataTransfer.files.length > 0) {
+					handleFileSelection(e.dataTransfer.files[0]);
+				}
+			});
+
+			function handleFileSelection(file) {
+				if (!file) return;
+				selectedFile = file;
+				fileInfo.innerText = `File ready: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+				btnUpload.disabled = false;
+			}
+
+			btnUpload.addEventListener("click", () => {
+				if (!selectedFile) return;
+
+				consoleOutput.innerText = `> Streaming binary (Size: ${selectedFile.size} bytes)...`;
+
+				fetch(`/upload/${selectedFile.name}`, {
+					method: "POST",
+					headers: {
+						"Content-Type": selectedFile.type || "application/octet-stream",
+					},
+					body: selectedFile,
+				})
+					.then(async (res) =>
+						logResponse(
+							res.status,
+							res.statusText,
+							res.headers,
+							await res.text(),
+						),
+					)
+					.catch((err) => logError(err));
+			});
+		</script>
+	</body>
+</html>

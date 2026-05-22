@@ -1,236 +1,236 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>405 — Method Not Allowed</title>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet" />
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>405</title>
+	<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet" />
+	<style>
+		*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    body {
-      font-family: 'Nunito', sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      background: linear-gradient(170deg, #fde8e8 0%, #f5a8a8 30%, #fde8e8 70%, #fef5f5 100%);
-      overflow: hidden;
-      position: relative;
-    }
+		body {
+			font-family: 'Nunito', sans-serif;
+			min-height: 100vh;
+			display: flex;
+			flex-direction: column;
+			background: linear-gradient(170deg, #fde8e8 0%, #f5a8a8 30%, #fde8e8 70%, #fef5f5 100%);
+			overflow: hidden;
+			position: relative;
+		}
 
-    .clouds {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-    }
+		.clouds {
+			position: fixed;
+			inset: 0;
+			pointer-events: none;
+			z-index: 0;
+		}
 
-    .cloud {
-      position: absolute;
-      background: white;
-      border-radius: 999px;
-      opacity: 0.55;
-      filter: blur(18px);
-    }
+		.cloud {
+			position: absolute;
+			background: white;
+			border-radius: 999px;
+			opacity: 0.55;
+			filter: blur(18px);
+		}
 
-    .cloud-1  { width: 320px; height: 90px;  top: 5%;  left: -60px; animation: drift 22s linear infinite; }
-    .cloud-2  { width: 200px; height: 60px;  top: 18%; right: -40px; animation: drift 30s linear infinite reverse; }
-    .cloud-3  { width: 260px; height: 75px;  top: 35%; left: 5%;    animation: drift 26s linear infinite 4s; }
-    .cloud-4  { width: 180px; height: 50px;  top: 12%; left: 50%;   animation: drift 34s linear infinite 10s; opacity: 0.35; }
+		.cloud-1  { width: 320px; height: 90px;  top: 5%;  left: -60px; animation: drift 22s linear infinite; }
+		.cloud-2  { width: 200px; height: 60px;  top: 18%; right: -40px; animation: drift 30s linear infinite reverse; }
+		.cloud-3  { width: 260px; height: 75px;  top: 35%; left: 5%;    animation: drift 26s linear infinite 4s; }
+		.cloud-4  { width: 180px; height: 50px;  top: 12%; left: 50%;   animation: drift 34s linear infinite 10s; opacity: 0.35; }
 
-    @keyframes drift {
-      from { transform: translateX(0); }
-      to   { transform: translateX(120px); }
-    }
+		@keyframes drift {
+			from { transform: translateX(0); }
+			to   { transform: translateX(120px); }
+		}
 
-    nav {
-      position: relative;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1.25rem 2rem;
-    }
+		nav {
+			position: relative;
+			z-index: 10;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 1.25rem 2rem;
+		}
 
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 900;
-      font-size: 1.15rem;
-      color: #5c1a1a;
-      text-decoration: none;
-    }
+		.logo {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-weight: 900;
+			font-size: 1.15rem;
+			color: #5c1a1a;
+			text-decoration: none;
+		}
 
-    .btn-login {
-      font-family: 'Nunito', sans-serif;
-      font-size: 0.85rem;
-      font-weight: 700;
-      background: white;
-      color: #5c1a1a;
-      border: none;
-      border-radius: 12px;
-      padding: 0.5rem 1.25rem;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-      transition: transform 0.15s, box-shadow 0.15s;
-    }
+		.btn-login {
+			font-family: 'Nunito', sans-serif;
+			font-size: 0.85rem;
+			font-weight: 700;
+			background: white;
+			color: #5c1a1a;
+			border: none;
+			border-radius: 12px;
+			padding: 0.5rem 1.25rem;
+			cursor: pointer;
+			box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+			transition: transform 0.15s, box-shadow 0.15s;
+		}
 
-    .btn-login:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 14px rgba(0,0,0,0.12);
-    }
+		.btn-login:hover {
+			transform: translateY(-1px);
+			box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+		}
 
-    .hero {
-      position: relative;
-      z-index: 1;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 0 1rem 3rem;
-    }
+		.hero {
+			position: relative;
+			z-index: 1;
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			padding: 0 1rem 3rem;
+		}
 
-    .giant {
-      font-size: clamp(130px, 22vw, 200px);
-      font-weight: 900;
-      color: white;
-      line-height: 1;
-      letter-spacing: -4px;
-      text-shadow: 0 8px 40px rgba(210,80,80,0.25);
-      opacity: 0.92;
-      user-select: none;
-    }
+		.giant {
+			font-size: clamp(130px, 22vw, 200px);
+			font-weight: 900;
+			color: white;
+			line-height: 1;
+			letter-spacing: -4px;
+			text-shadow: 0 8px 40px rgba(210,80,80,0.25);
+			opacity: 0.92;
+			user-select: none;
+		}
 
-    .character {
-      font-size: clamp(90px, 14vw, 130px);
-      line-height: 1;
-      display: block;
-      margin: -10px auto 0;
-      animation: wobble 3.5s ease-in-out infinite;
-      filter: drop-shadow(0 16px 32px rgba(180,50,50,0.25));
-      cursor: default;
-      text-align: center;
-    }
+		.character {
+			font-size: clamp(90px, 14vw, 130px);
+			line-height: 1;
+			display: block;
+			margin: -10px auto 0;
+			animation: wobble 3.5s ease-in-out infinite;
+			filter: drop-shadow(0 16px 32px rgba(180,50,50,0.25));
+			cursor: default;
+			text-align: center;
+		}
 
-    @keyframes wobble {
-      0%, 100% { transform: rotate(-4deg) translateY(0); }
-      30%       { transform: rotate(3deg) translateY(-12px); }
-      60%       { transform: rotate(-2deg) translateY(-6px); }
-    }
+		@keyframes wobble {
+			0%, 100% { transform: rotate(-4deg) translateY(0); }
+			30%       { transform: rotate(3deg) translateY(-12px); }
+			60%       { transform: rotate(-2deg) translateY(-6px); }
+		}
 
-    .character:hover {
-      animation: panic 0.5s ease-in-out forwards;
-    }
+		.character:hover {
+			animation: panic 0.5s ease-in-out forwards;
+		}
 
-    @keyframes panic {
-      0%   { transform: rotate(0deg) scale(1); }
-      25%  { transform: rotate(-8deg) scale(1.06); }
-      50%  { transform: rotate(8deg) scale(1.09); }
-      75%  { transform: rotate(-5deg) scale(1.05); }
-      100% { transform: rotate(0deg) scale(1); }
-    }
+		@keyframes panic {
+			0%   { transform: rotate(0deg) scale(1); }
+			25%  { transform: rotate(-8deg) scale(1.06); }
+			50%  { transform: rotate(8deg) scale(1.09); }
+			75%  { transform: rotate(-5deg) scale(1.05); }
+			100% { transform: rotate(0deg) scale(1); }
+		}
 
-    .shadow-blob {
-      width: clamp(100px, 14vw, 150px);
-      height: 16px;
-      background: rgba(200,70,70,0.18);
-      border-radius: 50%;
-      filter: blur(8px);
-      margin: -4px auto 0;
-      animation: shadow-pulse 3.5s ease-in-out infinite;
-    }
+		.shadow-blob {
+			width: clamp(100px, 14vw, 150px);
+			height: 16px;
+			background: rgba(200,70,70,0.18);
+			border-radius: 50%;
+			filter: blur(8px);
+			margin: -4px auto 0;
+			animation: shadow-pulse 3.5s ease-in-out infinite;
+		}
 
-    @keyframes shadow-pulse {
-      0%, 100% { transform: scaleX(1);   opacity: 0.7; }
-      30%       { transform: scaleX(0.8); opacity: 0.4; }
-    }
+		@keyframes shadow-pulse {
+			0%, 100% { transform: scaleX(1);   opacity: 0.7; }
+			30%       { transform: scaleX(0.8); opacity: 0.4; }
+		}
 
-    .badge {
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: #a84040;
-      background: rgba(255,255,255,0.55);
-      border-radius: 999px;
-      padding: 0.3rem 0.9rem;
-      margin-top: 1.4rem;
-    }
+		.badge {
+			font-size: 0.72rem;
+			font-weight: 700;
+			letter-spacing: 0.12em;
+			text-transform: uppercase;
+			color: #a84040;
+			background: rgba(255,255,255,0.55);
+			border-radius: 999px;
+			padding: 0.3rem 0.9rem;
+			margin-top: 1.4rem;
+		}
 
-    .headline {
-      font-size: clamp(1.5rem, 4vw, 2.2rem);
-      font-weight: 900;
-      color: #48080a;
-      margin-top: 0.5rem;
-      letter-spacing: -0.5px;
-    }
+		.headline {
+			font-size: clamp(1.5rem, 4vw, 2.2rem);
+			font-weight: 900;
+			color: #48080a;
+			margin-top: 0.5rem;
+			letter-spacing: -0.5px;
+		}
 
-    .subline {
-      font-size: 0.95rem;
-      color: #a84040;
-      margin-top: 0.4rem;
-      font-weight: 600;
-    }
+		.subline {
+			font-size: 0.95rem;
+			color: #a84040;
+			margin-top: 0.4rem;
+			font-weight: 600;
+		}
 
-    .btn-home {
-      margin-top: 1.75rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-family: 'Nunito', sans-serif;
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #5c1a1a;
-      background: white;
-      border: none;
-      border-radius: 999px;
-      padding: 0.7rem 1.6rem;
-      cursor: pointer;
-      box-shadow: 0 3px 14px rgba(0,0,0,0.1);
-      text-decoration: none;
-      transition: transform 0.2s, box-shadow 0.2s;
-    }
+		.btn-home {
+			margin-top: 1.75rem;
+			display: inline-flex;
+			align-items: center;
+			gap: 10px;
+			font-family: 'Nunito', sans-serif;
+			font-size: 0.95rem;
+			font-weight: 700;
+			color: #5c1a1a;
+			background: white;
+			border: none;
+			border-radius: 999px;
+			padding: 0.7rem 1.6rem;
+			cursor: pointer;
+			box-shadow: 0 3px 14px rgba(0,0,0,0.1);
+			text-decoration: none;
+			transition: transform 0.2s, box-shadow 0.2s;
+		}
 
-    .btn-home:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 22px rgba(0,0,0,0.14);
-    }
-  </style>
+		.btn-home:hover {
+			transform: translateY(-2px);
+			box-shadow: 0 6px 22px rgba(0,0,0,0.14);
+		}
+	</style>
 </head>
 <body>
 
-  <div class="clouds">
-    <div class="cloud cloud-1"></div>
-    <div class="cloud cloud-2"></div>
-    <div class="cloud cloud-3"></div>
-    <div class="cloud cloud-4"></div>
-  </div>
+	<div class="clouds">
+		<div class="cloud cloud-1"></div>
+		<div class="cloud cloud-2"></div>
+		<div class="cloud cloud-3"></div>
+		<div class="cloud cloud-4"></div>
+	</div>
 
-  <nav>
-    <a href="/" class="logo">✦ webserv</a>
+	<nav>
+		<a href="/" class="logo">✦ webserv</a>
 
-  </nav>
+	</nav>
 
-  <div class="hero">
-    <div class="giant">405</div>
-    <span class="character" title="Nope, not like that">🙅</span>
-    <div class="shadow-blob"></div>
+	<div class="hero">
+		<div class="giant">405</div>
+		<span class="character" title="Nope, not like that">🙅</span>
+		<div class="shadow-blob"></div>
 
-    <div class="badge">Error 405 — Method Not Allowed</div>
-    <p class="headline">Wrong move, friend.</p>
-    <p class="subline">That method isn't welcome here. Try a different approach.</p>
+		<div class="badge">Error 405</div>
+		<p class="headline">Wrong move, friend.</p>
+		<p class="subline">That method isn't welcome here. Try a different approach.</p>
 
-    <a href="/" class="btn-home">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"/>
-        <polyline points="12 8 8 12 12 16"/>
-        <line x1="16" y1="12" x2="8" y2="12"/>
-      </svg>
-      Back Home
-    </a>
-  </div>
+		<a href="/" class="btn-home">
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+				<circle cx="12" cy="12" r="10"/>
+				<polyline points="12 8 8 12 12 16"/>
+				<line x1="16" y1="12" x2="8" y2="12"/>
+			</svg>
+			Back Home
+		</a>
+	</div>
 
 </body>
 </html>
