@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>webserv — Storage</title>
+		<link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+		<!-- <link
+			href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap"
+			rel="stylesheet"
+		/> -->
+
+		<style>
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+			}
+
+			body {
+				font-family: "Nunito", sans-serif;
+				min-height: 100vh;
+				display: flex;
+				flex-direction: column;
+				background: linear-gradient(
+					170deg,
+					#c9e8f8 0%,
+					#a8d4f0 30%,
+					#d6edf9 70%,
+					#eaf5fc 100%
+				);
+				position: relative;
+				overflow-x: hidden;
+			}
+
+			.clouds {
+				position: fixed;
+				inset: 0;
+				pointer-events: none;
+				z-index: 0;
+			}
+
+			.cloud {
+				position: absolute;
+				background: white;
+				border-radius: 999px;
+				opacity: 0.55;
+				filter: blur(18px);
+			}
+
+			.cloud-1 {
+				width: 320px;
+				height: 90px;
+				top: 5%;
+				left: -60px;
+				animation: drift 22s linear infinite;
+			}
+			.cloud-2 {
+				width: 200px;
+				height: 60px;
+				top: 18%;
+				right: -40px;
+				animation: drift 30s linear infinite reverse;
+			}
+			.cloud-3 {
+				width: 260px;
+				height: 75px;
+				top: 35%;
+				left: 5%;
+				animation: drift 26s linear infinite 4s;
+			}
+			.cloud-4 {
+				width: 180px;
+				height: 50px;
+				top: 12%;
+				left: 50%;
+				animation: drift 34s linear infinite 10s;
+				opacity: 0.35;
+			}
+
+			@keyframes drift {
+				from {
+					transform: translateX(0);
+				}
+				to {
+					transform: translateX(120px);
+				}
+			}
+
+			nav {
+				position: relative;
+				z-index: 10;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 1.25rem 2rem;
+			}
+
+			.logo {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				font-weight: 900;
+				font-size: 1.15rem;
+				color: #1a3a5c;
+				text-decoration: none;
+			}
+
+			.hero {
+				position: relative;
+				z-index: 1;
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				padding: 1rem 1rem 3rem;
+			}
+
+			.storage-icon {
+				font-size: clamp(60px, 10vw, 90px);
+				line-height: 1;
+				animation: wobble 3.5s ease-in-out infinite;
+				filter: drop-shadow(0 12px 24px rgba(60, 110, 170, 0.25));
+				margin-bottom: 0.5rem;
+			}
+
+			@keyframes wobble {
+				0%,
+				100% {
+					transform: rotate(-3deg) translateY(0);
+				}
+				30% {
+					transform: rotate(3deg) translateY(-8px);
+				}
+				60% {
+					transform: rotate(-2deg) translateY(-4px);
+				}
+			}
+
+			.headline {
+				font-size: clamp(1.6rem, 3vw, 2.2rem);
+				font-weight: 900;
+				color: #162d48;
+				text-align: center;
+			}
+
+			.subline {
+				font-size: 0.95rem;
+				color: #5a82a8;
+				margin-top: 0.3rem;
+				margin-bottom: 2rem;
+				font-weight: 600;
+				text-align: center;
+			}
+
+			.storage-card {
+				width: 100%;
+				max-width: 1000px;
+				background: rgba(255, 255, 255, 0.82);
+				backdrop-filter: blur(8px);
+				-webkit-backdrop-filter: blur(8px);
+				border-radius: 26px;
+				padding: 2rem;
+				box-shadow: 0 8px 32px rgba(26, 58, 92, 0.08);
+				border: 1px solid rgba(255, 255, 255, 0.6);
+			}
+
+			.storage-header {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				margin-bottom: 1.5rem;
+				gap: 1rem;
+				flex-wrap: wrap;
+			}
+
+			.storage-header h2 {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				color: #1a3a5c;
+				font-size: 1.25rem;
+				font-weight: 900;
+			}
+
+			.btn-refresh {
+				border: none;
+				background: #1a3a5c;
+				color: white;
+				font-family: "Nunito", sans-serif;
+				font-weight: 700;
+				padding: 0.7rem 1rem;
+				border-radius: 12px;
+				cursor: pointer;
+				transition: 0.2s;
+			}
+
+			.btn-refresh:hover {
+				background: #10253d;
+				transform: translateY(-1px);
+			}
+
+			.files-grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+				gap: 1rem;
+			}
+
+			.file-card {
+				background: white;
+				border-radius: 18px;
+				padding: 1rem;
+				border: 2px solid rgba(168, 212, 240, 0.3);
+				display: flex;
+				flex-direction: column;
+				gap: 0.8rem;
+				transition: 0.2s;
+			}
+
+			.file-card:hover {
+				transform: translateY(-2px);
+				box-shadow: 0 8px 20px rgba(26, 58, 92, 0.08);
+			}
+
+			.file-top {
+				display: flex;
+				align-items: center;
+				gap: 0.8rem;
+			}
+
+			.file-icon {
+				width: 46px;
+				height: 46px;
+				border-radius: 14px;
+				background: #eaf5fc;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				color: #1a3a5c;
+				flex-shrink: 0;
+			}
+
+			.file-name {
+				font-weight: 800;
+				color: #1a3a5c;
+				word-break: break-word;
+			}
+
+			.file-info {
+				font-size: 0.85rem;
+				color: #5a82a8;
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+			}
+
+			.file-actions {
+				display: flex;
+				gap: 0.7rem;
+				margin-top: auto;
+			}
+
+			.btn-action {
+				flex: 1;
+				border: none;
+				border-radius: 12px;
+				padding: 0.7rem;
+				font-family: "Nunito", sans-serif;
+				font-weight: 700;
+				cursor: pointer;
+				transition: 0.2s;
+			}
+
+			.btn-view {
+				background: #dff2ff;
+				color: #1a3a5c;
+			}
+
+			.btn-view:hover {
+				background: #cdeaff;
+			}
+
+			.btn-delete {
+				background: #ffe1e7;
+				color: #b4233c;
+			}
+
+			.btn-delete:hover {
+				background: #ffd1db;
+			}
+
+			.empty-state {
+				text-align: center;
+				padding: 3rem 1rem;
+				color: #5a82a8;
+				font-weight: 700;
+			}
+
+			.console-card {
+				max-width: 1000px;
+				width: 100%;
+				background: #111622;
+				color: #a8d4f0;
+				border-radius: 20px;
+				padding: 1.25rem;
+				margin-top: 2rem;
+				box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+				font-family: monospace;
+				font-size: 0.85rem;
+				z-index: 2;
+			}
+
+			.console-header {
+				display: flex;
+				justify-content: space-between;
+				color: #5a82a8;
+				border-bottom: 1px solid #1a2336;
+				padding-bottom: 0.5rem;
+				margin-bottom: 0.5rem;
+				font-weight: bold;
+			}
+
+			.console-output {
+				white-space: pre-wrap;
+				max-height: 180px;
+				overflow-y: auto;
+			}
+
+			.status-badge {
+				display: inline-block;
+				padding: 2px 6px;
+				border-radius: 4px;
+				font-weight: bold;
+			}
+
+			.status-2xx {
+				background: #1b4332;
+				color: #52b788;
+			}
+
+			.status-4xx,
+			.status-5xx {
+				background: #4c1c24;
+				color: #ff758f;
+			}
+		</style>
+	</head>
+
+	<body>
+		<div class="clouds">
+			<div class="cloud cloud-1"></div>
+			<div class="cloud cloud-2"></div>
+			<div class="cloud cloud-3"></div>
+			<div class="cloud cloud-4"></div>
+		</div>
+
+		<nav>
+			<a href="/" class="logo">✦ webserv</a>
+		</nav>
+
+		<div class="hero">
+			<div class="storage-icon">💾</div>
+
+			<h1 class="headline">Storage</h1>
+			<p class="subline">
+				Browse uploaded files, inspect content and test DELETE requests.
+			</p>
+
+			<div class="storage-card">
+				<div class="storage-header">
+					<h2>
+						<svg
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<ellipse cx="12" cy="5" rx="7" ry="3" />
+							<path d="M5 5V19C5 20.7 8.1 22 12 22C15.9 22 19 20.7 19 19V5" />
+							<path d="M5 12C5 13.7 8.1 15 12 15C15.9 15 19 13.7 19 12" />
+						</svg>
+						Uploaded Files
+					</h2>
+
+					<button class="btn-refresh" id="btn-refresh">Refresh Storage</button>
+				</div>
+
+				<div class="files-grid" id="files-grid">
+					<div class="empty-state">Loading files from storage...</div>
+				</div>
+			</div>
+
+			<div class="console-card">
+				<div class="console-header">
+					<span>HTTP RESPONSE CONSOLE</span>
+					<span id="response-status">---</span>
+				</div>
+
+				<div class="console-output" id="console-output">
+					> Waiting for storage operations...
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const filesGrid = document.getElementById("files-grid");
+			const consoleOutput = document.getElementById("console-output");
+			const responseStatus = document.getElementById("response-status");
+
+			function logResponse(status, statusText, headers, body) {
+				const success = status >= 200 && status < 300;
+
+				responseStatus.innerHTML = `<span class="status-badge ${success ? "status-2xx" : "status-4xx"}">
+          ${status} ${statusText}
+        </span>`;
+
+				let headerText = "";
+
+				headers.forEach((value, key) => {
+					headerText += `${key}: ${value}\n`;
+				});
+
+				consoleOutput.innerText = `[Headers]
+${headerText}
+
+[Body]
+${body}`;
+			}
+
+			function logError(error) {
+				responseStatus.innerHTML = `<span class="status-badge status-5xx">FAIL</span>`;
+
+				consoleOutput.innerText = `Request failed:
+
+${error.message}`;
+			}
+
+			function getFileIcon(filename) {
+				const ext = filename.split(".").pop().toLowerCase();
+
+				if (["png", "jpg", "jpeg", "gif", "webp"].includes(ext)) return "🖼️";
+				if (["mp4", "mov", "avi"].includes(ext)) return "🎬";
+				if (["mp3", "wav"].includes(ext)) return "🎵";
+				if (["zip", "tar", "gz"].includes(ext)) return "📦";
+				if (["pdf"].includes(ext)) return "📕";
+				if (["txt", "log", "md"].includes(ext)) return "📄";
+
+				return "🗂️";
+			}
+
+			async function loadFiles() {
+				filesGrid.innerHTML = `<div class="empty-state">Loading storage...</div>`;
+
+				try {
+					/*
+          Expected backend response example:
+
+          [
+            {
+              "name": "example.txt",
+              "size": 1024,
+              "type": "text/plain"
+            }
+          ]
+        */
+
+					const response = await fetch("/upload");
+
+					// fetch(`/uploads/nome.png`, {
+					// 	method: "GET",
+					// 	headers: {
+					// 		"Content-Type": "application/octet-stream",
+					// 	},
+					// })
+					// 	.then(async (res) => filesGrid.innerHTML = `<div>${res.text}</div>`)
+					// 	.catch((err) => logError(err));
+
+					const files = await response.json();
+
+					logResponse(
+						response.status,
+						response.statusText,
+						response.headers,
+						JSON.stringify(files, null, 2),
+					);
+
+					if (!Array.isArray(files) || files.length === 0) {
+						filesGrid.innerHTML = `<div class="empty-state">
+              No uploaded files found.
+            </div>`;
+						return;
+					}
+
+					filesGrid.innerHTML = "";
+
+					files.forEach((file) => {
+						const card = document.createElement("div");
+						card.className = "file-card";
+
+						card.innerHTML = `
+            <div class="file-top">
+              <div class="file-icon">
+                ${getFileIcon(file.name)}
+              </div>
+
+              <div class="file-name">
+                ${file.name}
+              </div>
+            </div>
+
+            <div class="file-info">
+              <span><strong>Type:</strong> ${file.type || "Unknown"}</span>
+              <span><strong>Size:</strong> ${(file.size / 1024).toFixed(2)} KB</span>
+            </div>
+
+            <div class="file-actions">
+              <button class="btn-action btn-view"
+                onclick="window.open('/uploads/${file.name}', '_blank')">
+                Open
+              </button>
+
+              <button class="btn-action btn-delete"
+                onclick="deleteFile('${file.name}')">
+                Delete
+              </button>
+            </div>
+          `;
+
+						filesGrid.appendChild(card);
+					});
+				} catch (err) {
+					logError(err);
+
+					filesGrid.innerHTML = `<div class="empty-state">
+            Failed to load storage.
+          </div>`;
+				}
+			}
+
+			async function deleteFile(filename) {
+				const confirmed = confirm(`Delete "${filename}" from storage?`);
+
+				if (!confirmed) return;
+
+				try {
+					const response = await fetch(`/upload/${filename}`, {
+						method: "DELETE",
+					});
+
+					const body = await response.text();
+
+					logResponse(
+						response.status,
+						response.statusText,
+						response.headers,
+						body,
+					);
+
+					if (response.ok) {
+						loadFiles();
+					}
+				} catch (err) {
+					logError(err);
+				}
+			}
+
+			document
+				.getElementById("btn-refresh")
+				.addEventListener("click", loadFiles);
+
+			loadFiles();
+		</script>
+	</body>
+</html>

@@ -1,425 +1,572 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>webserv — HTTP POST Tester</title>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet" />
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>webserv — HTTP POST Tester</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+			}
 
-    body {
-      font-family: 'Nunito', sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      background: linear-gradient(170deg, #c9e8f8 0%, #a8d4f0 30%, #d6edf9 70%, #eaf5fc 100%);
-      position: relative;
-    }
+			body {
+				font-family: "Nunito", sans-serif;
+				min-height: 100vh;
+				display: flex;
+				flex-direction: column;
+				background: linear-gradient(
+					170deg,
+					#c9e8f8 0%,
+					#a8d4f0 30%,
+					#d6edf9 70%,
+					#eaf5fc 100%
+				);
+				position: relative;
+			}
 
-    .clouds {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-    }
+			.clouds {
+				position: fixed;
+				inset: 0;
+				pointer-events: none;
+				z-index: 0;
+			}
 
-    .cloud {
-      position: absolute;
-      background: white;
-      border-radius: 999px;
-      opacity: 0.55;
-      filter: blur(18px);
-    }
+			.cloud {
+				position: absolute;
+				background: white;
+				border-radius: 999px;
+				opacity: 0.55;
+				filter: blur(18px);
+			}
 
-    .cloud-1  { width: 320px; height: 90px;  top: 5%;  left: -60px; animation: drift 22s linear infinite; }
-    .cloud-2  { width: 200px; height: 60px;  top: 18%; right: -40px; animation: drift 30s linear infinite reverse; }
-    .cloud-3  { width: 260px; height: 75px;  top: 35%; left: 5%;    animation: drift 26s linear infinite 4s; }
-    .cloud-4  { width: 180px; height: 50px;  top: 12%; left: 50%;   animation: drift 34s linear infinite 10s; opacity: 0.35; }
+			.cloud-1 {
+				width: 320px;
+				height: 90px;
+				top: 5%;
+				left: -60px;
+				animation: drift 22s linear infinite;
+			}
+			.cloud-2 {
+				width: 200px;
+				height: 60px;
+				top: 18%;
+				right: -40px;
+				animation: drift 30s linear infinite reverse;
+			}
+			.cloud-3 {
+				width: 260px;
+				height: 75px;
+				top: 35%;
+				left: 5%;
+				animation: drift 26s linear infinite 4s;
+			}
+			.cloud-4 {
+				width: 180px;
+				height: 50px;
+				top: 12%;
+				left: 50%;
+				animation: drift 34s linear infinite 10s;
+				opacity: 0.35;
+			}
 
-    @keyframes drift {
-      from { transform: translateX(0); }
-      to   { transform: translateX(120px); }
-    }
+			@keyframes drift {
+				from {
+					transform: translateX(0);
+				}
+				to {
+					transform: translateX(120px);
+				}
+			}
 
-    nav {
-      position: relative;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1.25rem 2rem;
-    }
+			nav {
+				position: relative;
+				z-index: 10;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 1.25rem 2rem;
+			}
 
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 900;
-      font-size: 1.15rem;
-      color: #1a3a5c;
-      text-decoration: none;
-    }
+			.logo {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				font-weight: 900;
+				font-size: 1.15rem;
+				color: #1a3a5c;
+				text-decoration: none;
+			}
 
-    .hero {
-      position: relative;
-      z-index: 1;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 1rem 1rem 3rem;
-    }
+			.hero {
+				position: relative;
+				z-index: 1;
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: flex-start;
+				padding: 1rem 1rem 3rem;
+			}
 
-    .duck-container {
-      margin-bottom: 1rem;
-    }
+			.duck-container {
+				margin-bottom: 1rem;
+			}
 
-    .character {
-      font-size: clamp(60px, 10vw, 90px);
-      line-height: 1;
-      display: block;
-      animation: wobble 3.5s ease-in-out infinite;
-      filter: drop-shadow(0 12px 24px rgba(60,110,170,0.25));
-      cursor: default;
-      text-align: center;
-    }
+			.character {
+				font-size: clamp(60px, 10vw, 90px);
+				line-height: 1;
+				display: block;
+				animation: wobble 3.5s ease-in-out infinite;
+				filter: drop-shadow(0 12px 24px rgba(60, 110, 170, 0.25));
+				cursor: default;
+				text-align: center;
+			}
 
-    @keyframes wobble {
-      0%, 100% { transform: rotate(-4deg) translateY(0); }
-      30%       { transform: rotate(3deg) translateY(-8px); }
-      60%       { transform: rotate(-2deg) translateY(-4px); }
-    }
+			@keyframes wobble {
+				0%,
+				100% {
+					transform: rotate(-4deg) translateY(0);
+				}
+				30% {
+					transform: rotate(3deg) translateY(-8px);
+				}
+				60% {
+					transform: rotate(-2deg) translateY(-4px);
+				}
+			}
 
-    .shadow-blob {
-      width: 70px;
-      height: 10px;
-      background: rgba(80,130,180,0.18);
-      border-radius: 50%;
-      filter: blur(6px);
-      margin: -2px auto 0;
-      animation: shadow-pulse 3.5s ease-in-out infinite;
-    }
+			.shadow-blob {
+				width: 70px;
+				height: 10px;
+				background: rgba(80, 130, 180, 0.18);
+				border-radius: 50%;
+				filter: blur(6px);
+				margin: -2px auto 0;
+				animation: shadow-pulse 3.5s ease-in-out infinite;
+			}
 
-    @keyframes shadow-pulse {
-      0%, 100% { transform: scaleX(1);   opacity: 0.7; }
-      30%       { transform: scaleX(0.8); opacity: 0.4; }
-    }
+			@keyframes shadow-pulse {
+				0%,
+				100% {
+					transform: scaleX(1);
+					opacity: 0.7;
+				}
+				30% {
+					transform: scaleX(0.8);
+					opacity: 0.4;
+				}
+			}
 
-    .headline {
-      font-size: clamp(1.5rem, 3vw, 2rem);
-      font-weight: 900;
-      color: #162d48;
-      margin-top: 0.5rem;
-      letter-spacing: -0.5px;
-      text-align: center;
-    }
+			.headline {
+				font-size: clamp(1.5rem, 3vw, 2rem);
+				font-weight: 900;
+				color: #162d48;
+				margin-top: 0.5rem;
+				letter-spacing: -0.5px;
+				text-align: center;
+			}
 
-    .subline {
-      font-size: 0.95rem;
-      color: #5a82a8;
-      margin-top: 0.2rem;
-      margin-bottom: 2rem;
-      font-weight: 600;
-      text-align: center;
-    }
+			.subline {
+				font-size: 0.95rem;
+				color: #5a82a8;
+				margin-top: 0.2rem;
+				margin-bottom: 2rem;
+				font-weight: 600;
+				text-align: center;
+			}
 
-    /* Cards para os formulários de teste */
-    .tester-container {
-      display: flex;
-      gap: 2rem;
-      max-width: 900px;
-      width: 100%;
-      z-index: 2;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
+			/* Cards para os formulários de teste */
+			.tester-container {
+				display: flex;
+				gap: 2rem;
+				max-width: 900px;
+				width: 100%;
+				z-index: 2;
+				flex-wrap: wrap;
+				justify-content: center;
+			}
 
-    .card {
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border-radius: 24px;
-      padding: 2rem;
-      flex: 1;
-      min-width: 320px;
-      box-shadow: 0 8px 32px rgba(26,58,92,0.08);
-      border: 1px solid rgba(255,255,255,0.6);
-      display: flex;
-      flex-direction: column;
-    }
+			.card {
+				background: rgba(255, 255, 255, 0.85);
+				backdrop-filter: blur(8px);
+				-webkit-backdrop-filter: blur(8px);
+				border-radius: 24px;
+				padding: 2rem;
+				flex: 1;
+				min-width: 320px;
+				box-shadow: 0 8px 32px rgba(26, 58, 92, 0.08);
+				border: 1px solid rgba(255, 255, 255, 0.6);
+				display: flex;
+				flex-direction: column;
+			}
 
-    .card h2 {
-      font-size: 1.2rem;
-      font-weight: 900;
-      color: #1a3a5c;
-      margin-bottom: 1rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+			.card h2 {
+				font-size: 1.2rem;
+				font-weight: 900;
+				color: #1a3a5c;
+				margin-bottom: 1rem;
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
 
-    .form-group {
-      margin-bottom: 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+			.form-group {
+				margin-bottom: 1.25rem;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
 
-    label {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #4a6b8c;
-    }
+			label {
+				font-size: 0.85rem;
+				font-weight: 700;
+				color: #4a6b8c;
+			}
 
-    input[type="text"], textarea {
-      font-family: 'Nunito', sans-serif;
-      font-size: 0.9rem;
-      padding: 0.75rem;
-      border-radius: 12px;
-      border: 2px solid rgba(168,212,240,0.4);
-      background: white;
-      color: #1a3a5c;
-      outline: none;
-      transition: border-color 0.2s;
-    }
+			input[type="text"],
+			textarea {
+				font-family: "Nunito", sans-serif;
+				font-size: 0.9rem;
+				padding: 0.75rem;
+				border-radius: 12px;
+				border: 2px solid rgba(168, 212, 240, 0.4);
+				background: white;
+				color: #1a3a5c;
+				outline: none;
+				transition: border-color 0.2s;
+			}
 
-    input[type="text"]:focus, textarea:focus {
-      border-color: #5a82a8;
-    }
+			input[type="text"]:focus,
+			textarea:focus {
+				border-color: #5a82a8;
+			}
 
-    .drop-zone {
-      border: 2px dashed #a8d4f0;
-      border-radius: 16px;
-      padding: 2rem;
-      text-align: center;
-      cursor: pointer;
-      background: rgba(255,255,255,0.5);
-      transition: background 0.2s, border-color 0.2s;
-    }
+			.drop-zone {
+				border: 2px dashed #a8d4f0;
+				border-radius: 16px;
+				padding: 2rem;
+				text-align: center;
+				cursor: pointer;
+				background: rgba(255, 255, 255, 0.5);
+				transition:
+					background 0.2s,
+					border-color 0.2s;
+			}
 
-    .drop-zone:hover, .drop-zone.drag-over {
-      background: #eaf5fc;
-      border-color: #5a82a8;
-    }
+			.drop-zone:hover,
+			.drop-zone.drag-over {
+				background: #eaf5fc;
+				border-color: #5a82a8;
+			}
 
-    .btn-submit {
-      font-family: 'Nunito', sans-serif;
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: white;
-      background: #1a3a5c;
-      border: none;
-      border-radius: 12px;
-      padding: 0.75rem 1.5rem;
-      cursor: pointer;
-      box-shadow: 0 4px 12px rgba(26,58,92,0.15);
-      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
-      margin-top: auto;
-    }
+			.btn-submit {
+				font-family: "Nunito", sans-serif;
+				font-size: 0.95rem;
+				font-weight: 700;
+				color: white;
+				background: #1a3a5c;
+				border: none;
+				border-radius: 12px;
+				padding: 0.75rem 1.5rem;
+				cursor: pointer;
+				box-shadow: 0 4px 12px rgba(26, 58, 92, 0.15);
+				transition:
+					transform 0.15s,
+					background 0.15s,
+					box-shadow 0.15s;
+				margin-top: auto;
+			}
 
-    .btn-submit:hover {
-      background: #11273f;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 16px rgba(26,58,92,0.25);
-    }
+			.btn-submit:hover {
+				background: #11273f;
+				transform: translateY(-1px);
+				box-shadow: 0 6px 16px rgba(26, 58, 92, 0.25);
+			}
 
-    /* Console/Logger de resultados */
-    .console-card {
-      max-width: 900px;
-      width: 100%;
-      background: #111622;
-      color: #a8d4f0;
-      border-radius: 20px;
-      padding: 1.25rem;
-      margin-top: 2rem;
-      box-shadow: 0 12px 40px rgba(0,0,0,0.15);
-      font-family: monospace;
-      font-size: 0.85rem;
-      z-index: 2;
-    }
+			/* Console/Logger de resultados */
+			.console-card {
+				max-width: 900px;
+				width: 100%;
+				background: #111622;
+				color: #a8d4f0;
+				border-radius: 20px;
+				padding: 1.25rem;
+				margin-top: 2rem;
+				box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+				font-family: monospace;
+				font-size: 0.85rem;
+				z-index: 2;
+			}
 
-    .console-header {
-      display: flex;
-      justify-content: space-between;
-      color: #5a82a8;
-      border-bottom: 1px solid #1a2336;
-      padding-bottom: 0.5rem;
-      margin-bottom: 0.5rem;
-      font-weight: bold;
-    }
+			.console-header {
+				display: flex;
+				justify-content: space-between;
+				color: #5a82a8;
+				border-bottom: 1px solid #1a2336;
+				padding-bottom: 0.5rem;
+				margin-bottom: 0.5rem;
+				font-weight: bold;
+			}
 
-    .console-output {
-      max-height: 150px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-    }
+			.console-output {
+				max-height: 150px;
+				overflow-y: auto;
+				white-space: pre-wrap;
+			}
 
-    .status-badge {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-weight: bold;
-    }
-    .status-2xx { background: #1b4332; color: #52b788; }
-    .status-4xx, .status-5xx { background: #4c1c24; color: #ff758f; }
+			.status-badge {
+				display: inline-block;
+				padding: 2px 6px;
+				border-radius: 4px;
+				font-weight: bold;
+			}
+			.status-2xx {
+				background: #1b4332;
+				color: #52b788;
+			}
+			.status-4xx,
+			.status-5xx {
+				background: #4c1c24;
+				color: #ff758f;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="clouds">
+			<div class="cloud cloud-1"></div>
+			<div class="cloud cloud-2"></div>
+			<div class="cloud cloud-3"></div>
+			<div class="cloud cloud-4"></div>
+		</div>
 
-  </style>
-</head>
-<body>
+		<nav>
+			<a href="/" class="logo">✦ webserv</a>
+		</nav>
 
-  <div class="clouds">
-    <div class="cloud cloud-1"></div>
-    <div class="cloud cloud-2"></div>
-    <div class="cloud cloud-3"></div>
-    <div class="cloud cloud-4"></div>
-  </div>
+		<div class="hero">
+			<div class="duck-container">
+				<span class="character" title="Testing, testing...">🦆</span>
+				<div class="shadow-blob"></div>
+			</div>
 
-  <nav>
-    <a href="/" class="logo">✦ webserv</a>
-  </nav>
+			<h1 class="headline">HTTP Method POST Lab</h1>
+			<p class="subline">
+				Verifique se o buffering e os códigos de resposta do seu Webserv estão
+				resilientes.
+			</p>
 
-  <div class="hero">
-    <div class="duck-container">
-      <span class="character" title="Testing, testing...">🦆</span>
-      <div class="shadow-blob"></div>
-    </div>
+			<div class="tester-container">
+				<div class="card">
+					<h2>
+						<svg
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path
+								d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+							></path>
+							<polyline points="14 2 14 8 20 8"></polyline>
+							<line x1="16" y1="13" x2="8" y2="13"></line>
+							<line x1="16" y1="17" x2="8" y2="17"></line>
+							<polyline points="10 9 9 9 8 9"></polyline>
+						</svg>
+						Texto Simples / Key-Value
+					</h2>
+					<form id="form-text">
+						<div class="form-group">
+							<label for="txt-filename">Nome do Arquivo Virtual (URI)</label>
+							<input
+								type="text"
+								id="txt-filename"
+								value="dados_teste.txt"
+								placeholder="Ex: info.txt"
+								required
+							/>
+						</div>
+						<div class="form-group">
+							<label for="txt-content">Conteúdo do Corpo (Body)</label>
+							<textarea
+								id="txt-content"
+								rows="4"
+								placeholder="Escreva o conteúdo que será encapsulado no corpo do POST..."
+								required
+							></textarea>
+						</div>
+						<button type="submit" class="btn-submit">Disparar POST</button>
+					</form>
+				</div>
 
-    <h1 class="headline">HTTP Method POST Lab</h1>
-    <p class="subline">Verifique se o buffering e os códigos de resposta do seu Webserv estão resilientes.</p>
+				<div class="card">
+					<h2>
+						<svg
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"></path>
+							<polyline points="17 8 12 3 7 8"></polyline>
+							<line x1="12" y1="3" x2="12" y2="15"></line>
+						</svg>
+						Upload de Arquivo (Mecanismo de Buffering)
+					</h2>
+					<div class="form-group">
+						<label>Arraste ou Selecione um arquivo real</label>
+						<div class="drop-zone" id="drop-zone">
+							<span>Clique para selecionar ou solte o arquivo aqui</span>
+							<input type="file" id="file-input" style="display: none" />
+						</div>
+						<div
+							id="file-info"
+							style="
+								margin-top: 8px;
+								font-size: 0.85rem;
+								color: #1a3a5c;
+								font-weight: bold;
+							"
+						></div>
+					</div>
+					<button id="btn-upload" class="btn-submit" disabled>
+						Enviar Arquivo Binário
+					</button>
+				</div>
+			</div>
 
-    <div class="tester-container">
+			<div class="console-card">
+				<div class="console-header">
+					<span>HTTP RESPONSE CONSOLE</span>
+					<span id="response-status">---</span>
+				</div>
+				<div class="console-output" id="console-output">
+					> Aguardando requisições...
+				</div>
+			</div>
+		</div>
 
-      <div class="card">
-        <h2>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-          Texto Simples / Key-Value
-        </h2>
-        <form id="form-text">
-          <div class="form-group">
-            <label for="txt-filename">Nome do Arquivo Virtual (URI)</label>
-            <input type="text" id="txt-filename" value="dados_teste.txt" placeholder="Ex: info.txt" required>
-          </div>
-          <div class="form-group">
-            <label for="txt-content">Conteúdo do Corpo (Body)</label>
-            <textarea id="txt-content" rows="4" placeholder="Escreva o conteúdo que será encapsulado no corpo do POST..." required></textarea>
-          </div>
-          <button type="submit" class="btn-submit">Disparar POST</button>
-        </form>
-      </div>
+		<script>
+			const consoleOutput = document.getElementById("console-output");
+			const responseStatus = document.getElementById("response-status");
 
-      <div class="card">
-        <h2>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          Upload de Arquivo (Mecanismo de Buffering)
-        </h2>
-        <div class="form-group">
-          <label>Arraste ou Selecione um arquivo real</label>
-          <div class="drop-zone" id="drop-zone">
-            <span>Clique para selecionar ou solte o arquivo aqui</span>
-            <input type="file" id="file-input" style="display: none;">
-          </div>
-          <div id="file-info" style="margin-top: 8px; font-size: 0.85rem; color: #1a3a5c; font-weight: bold;"></div>
-        </div>
-        <button id="btn-upload" class="btn-submit" disabled>Enviar Arquivo Binário</button>
-      </div>
+			function logResponse(status, statusText, headers, body) {
+				const isSuccess = status >= 200 && status < 300;
+				responseStatus.innerHTML = `<span class="status-badge ${isSuccess ? "status-2xx" : "status-4xx"}">${status} ${statusText}</span>`;
 
-    </div>
+				let headerStr = "";
+				headers.forEach((val, key) => {
+					headerStr += `${key}: ${val}\n`;
+				});
 
-    <div class="console-card">
-      <div class="console-header">
-        <span>HTTP RESPONSE CONSOLE</span>
-        <span id="response-status">---</span>
-      </div>
-      <div class="console-output" id="console-output">> Aguardando requisições...</div>
-    </div>
-  </div>
+				consoleOutput.innerText = `[Headers Recebidos]\n${headerStr}\n[Corpo da Resposta]\n${body}`;
+			}
 
-  <script>
-    const consoleOutput = document.getElementById('console-output');
-    const responseStatus = document.getElementById('response-status');
+			function logError(err) {
+				responseStatus.innerHTML = `<span class="status-badge status-5xx">FALHA</span>`;
+				consoleOutput.innerText = `Erro na Conexão / Request rejeitado:\n${err.message}`;
+			}
 
-    function logResponse(status, statusText, headers, body) {
-      const isSuccess = status >= 200 && status < 300;
-      responseStatus.innerHTML = `<span class="status-badge ${isSuccess ? 'status-2xx' : 'status-4xx'}">${status} ${statusText}</span>`;
+			// 1. Lógica do Envio de Texto Simples
+			document
+				.getElementById("form-text")
+				.addEventListener("submit", function (e) {
+					e.preventDefault();
+					const filename = document.getElementById("txt-filename").value;
+					const content = document.getElementById("txt-content").value;
 
-      let headerStr = '';
-      headers.forEach((val, key) => { headerStr += `${key}: ${val}\n`; });
+					consoleOutput.innerText = "> Enviando Payload de Texto...";
 
-      consoleOutput.innerText = `[Headers Recebidos]\n${headerStr}\n[Corpo da Resposta]\n${body}`;
-    }
+					fetch(`/upload/${filename}`, {
+						method: "POST",
+						headers: {"Content-Type": "text/plain"},
+						body: content,
+					})
+						.then(async (res) =>
+							logResponse(
+								res.status,
+								res.statusText,
+								res.headers,
+								await res.text(),
+							),
+						)
+						.catch((err) => logError(err));
+				});
 
-    function logError(err) {
-      responseStatus.innerHTML = `<span class="status-badge status-5xx">FALHA</span>`;
-      consoleOutput.innerText = `Erro na Conexão / Request rejeitado:\n${err.message}`;
-    }
+			// 2. Lógica do Upload de Arquivo Bruto (Binary stream)
+			const dropZone = document.getElementById("drop-zone");
+			const fileInput = document.getElementById("file-input");
+			const btnUpload = document.getElementById("btn-upload");
+			const fileInfo = document.getElementById("file-info");
+			let selectedFile = null;
 
-    // 1. Lógica do Envio de Texto Simples
-    document.getElementById('form-text').addEventListener('submit', function(e) {
-      e.preventDefault();
-      const filename = document.getElementById('txt-filename').value;
-      const content = document.getElementById('txt-content').value;
+			dropZone.addEventListener("click", () => fileInput.click());
 
-      consoleOutput.innerText = "> Enviando Payload de Texto...";
+			fileInput.addEventListener("change", (e) =>
+				handleFileSelection(e.target.files[0]),
+			);
 
-      fetch(`/uploads/${filename}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: content
-      })
-      .then(async res => logResponse(res.status, res.statusText, res.headers, await res.text()))
-      .catch(err => logError(err));
-    });
+			dropZone.addEventListener("dragover", (e) => {
+				e.preventDefault();
+				dropZone.classList.add("drag-over");
+			});
 
-    // 2. Lógica do Upload de Arquivo Bruto (Binary stream)
-    const dropZone = document.getElementById('drop-zone');
-    const fileInput = document.getElementById('file-input');
-    const btnUpload = document.getElementById('btn-upload');
-    const fileInfo = document.getElementById('file-info');
-    let selectedFile = null;
+			dropZone.addEventListener("dragleave", () =>
+				dropZone.classList.remove("drag-over"),
+			);
 
-    dropZone.addEventListener('click', () => fileInput.click());
+			dropZone.addEventListener("drop", (e) => {
+				e.preventDefault();
+				dropZone.classList.remove("drag-over");
+				if (e.dataTransfer.files.length > 0) {
+					handleFileSelection(e.dataTransfer.files[0]);
+				}
+			});
 
-    fileInput.addEventListener('change', (e) => handleFileSelection(e.target.files[0]));
+			function handleFileSelection(file) {
+				if (!file) return;
+				selectedFile = file;
+				fileInfo.innerText = `Arquivo pronto: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+				btnUpload.disabled = false;
+			}
 
-    dropZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropZone.classList.add('drag-over');
-    });
+			btnUpload.addEventListener("click", () => {
+				if (!selectedFile) return;
 
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+				consoleOutput.innerText = `> Transmitindo binário via Stream (Tamanho: ${selectedFile.size} bytes)...`;
 
-    dropZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropZone.classList.remove('drag-over');
-      if (e.dataTransfer.files.length > 0) {
-        handleFileSelection(e.dataTransfer.files[0]);
-      }
-    });
-
-    function handleFileSelection(file) {
-      if (!file) return;
-      selectedFile = file;
-      fileInfo.innerText = `Arquivo pronto: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
-      btnUpload.disabled = false;
-    }
-
-    btnUpload.addEventListener('click', () => {
-      if (!selectedFile) return;
-
-      consoleOutput.innerText = `> Transmitindo binário via Stream (Tamanho: ${selectedFile.size} bytes)...`;
-
-      fetch(`/uploads/${selectedFile.name}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': selectedFile.type || 'application/octet-stream'
-        },
-        body: selectedFile
-      })
-      .then(async res => logResponse(res.status, res.statusText, res.headers, await res.text()))
-      .catch(err => logError(err));
-    });
-  </script>
-</body>
+				fetch(`/upload/${selectedFile.name}`, {
+					method: "POST",
+					headers: {
+						"Content-Type": selectedFile.type || "application/octet-stream",
+					},
+					body: selectedFile,
+				})
+					.then(async (res) =>
+						logResponse(
+							res.status,
+							res.statusText,
+							res.headers,
+							await res.text(),
+						),
+					)
+					.catch((err) => logError(err));
+			});
+		</script>
+	</body>
 </html>
