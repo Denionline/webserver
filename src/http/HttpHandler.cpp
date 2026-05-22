@@ -67,8 +67,7 @@ void HttpHandler::_buildErrorResponse(HttpResponse& res, const ServerConfig& ser
 
 	if (it != server.error_pages.end())
 	{
-		std::ifstream ifs(it->second.c_str());
-
+		std::ifstream ifs((server.root + it->second).c_str());
 		if (ifs.is_open())
 		{
 			std::ostringstream contents;
@@ -102,6 +101,41 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 	if (stat(fspath.c_str(), &st) != 0)
 	{
+		// Try upload_dir fallback if configured: some uploads are saved
+		// to loc.root + loc.upload_dir while the GET resolves root + rel URI.
+		if (!loc.upload_dir.empty())
+		{
+			std::string rel = req.getUri().substr(loc.path.size());
+			if (rel.empty() || rel[0] != '/')
+				rel = "/" + rel;
+			rel = _normalisePath(rel);
+			std::string filename = rel;
+			size_t slash = filename.rfind('/');
+			if (slash != std::string::npos)
+				filename = filename.substr(slash + 1);
+
+			if (!filename.empty())
+			{
+				std::string alt = loc.root + loc.upload_dir + "/" + filename;
+				if (stat(alt.c_str(), &st) == 0 && S_ISREG(st.st_mode))
+				{
+					std::ifstream ifs(alt.c_str(), std::ios::binary);
+					if (!ifs.is_open())
+					{
+						_buildErrorResponse(res, server, 403, "Forbidden");
+						return;
+					}
+
+					std::ostringstream contents;
+					contents << ifs.rdbuf();
+
+					res.setStatus(200, "OK");
+					res.setBody(contents.str(), getMime(alt));
+					return;
+				}
+			}
+		}
+
 		_buildErrorResponse(res, server, 404, "Not Found");
 		return;
 	}
@@ -125,6 +159,68 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 	if (S_ISDIR(st.st_mode))
 	{
+		if (!loc.upload_dir.empty())
+		{
+			std::string uri = req.getUri();
+			std::string locPath = loc.path;
+			if (locPath.size() > 1 && locPath[locPath.size() - 1] == '/')
+				locPath.erase(locPath.size() - 1);
+
+			if (uri == loc.path || uri == locPath || uri == loc.path + "/")
+			{
+				std::string listDir = loc.root + loc.upload_dir;
+
+				DIR* dir = opendir(listDir.c_str());
+				if (!dir)
+				{
+					_buildErrorResponse(res, server, 403, "Forbidden");
+					return;
+				}
+
+				std::vector<std::string> entries;
+				struct dirent* entry;
+				while ((entry = readdir(dir)) != NULL)
+				{
+					std::string name(entry->d_name);
+					if (name == "." || name == "..")
+						continue;
+					entries.push_back(name);
+				}
+				closedir(dir);
+
+				std::ostringstream json;
+				json << "[";
+				for (size_t i = 0; i < entries.size(); ++i)
+				{
+					std::string	name = entries[i];
+					std::string	full = listDir + "/" + name;
+					struct stat	fst;
+					size_t		size = 0;
+
+					if (stat(full.c_str(), &fst) == 0 && S_ISREG(fst.st_mode))
+						size = static_cast<size_t>(fst.st_size);
+
+					std::string type = getMime(name);
+
+					std::string esc;
+					for (size_t j = 0; j < name.size(); ++j)
+					{
+						char c = name[j];
+						if (c == '"' || c == '\\') esc += '\\';
+						esc += c;
+					}
+
+					if (i > 0) json << ",";
+					json << "{\"name\":\"" << esc << "\",\"size\":" << size << ",\"type\":\"" << type << "\"}";
+				}
+				json << "]";
+
+				res.setStatus(200, "OK");
+				res.setBody(json.str(), "application/json");
+				return;
+			}
+		}
+
 		if (!loc.index.empty())
 		{
 			std::string indexPath = fspath + "/" + loc.index;
@@ -205,7 +301,7 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 
 void HttpHandler::_buildDeleteResponse(HttpResponse& res, const HttpRequest& req, const LocationConfig& loc, const ServerConfig& server) const
 {
-	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
+	std::string fspath = _buildFsPath(loc.root + loc.upload_dir, loc.path, req.getUri());
 
 	if (fspath.empty())
 	{
