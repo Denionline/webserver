@@ -4,11 +4,10 @@
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>webserv — Storage</title>
-		<link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
-		<!-- <link
+		<link
 			href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap"
 			rel="stylesheet"
-		/> -->
+		/>
 
 		<style>
 			*,
@@ -458,28 +457,9 @@ ${error.message}`;
 				filesGrid.innerHTML = `<div class="empty-state">Loading storage...</div>`;
 
 				try {
-					/*
-          Expected backend response example:
-
-          [
-            {
-              "name": "example.txt",
-              "size": 1024,
-              "type": "text/plain"
-            }
-          ]
-        */
 
 					const response = await fetch("/upload");
 
-					// fetch(`/uploads/nome.png`, {
-					// 	method: "GET",
-					// 	headers: {
-					// 		"Content-Type": "application/octet-stream",
-					// 	},
-					// })
-					// 	.then(async (res) => filesGrid.innerHTML = `<div>${res.text}</div>`)
-					// 	.catch((err) => logError(err));
 
 					const files = await response.json();
 
@@ -521,7 +501,7 @@ ${error.message}`;
 
             <div class="file-actions">
               <button class="btn-action btn-view"
-                onclick="window.open('/uploads/${file.name}', '_blank')">
+                onclick="window.open('/upload/${file.name}', '_blank')">
                 Open
               </button>
 
