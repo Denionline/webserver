@@ -480,8 +480,8 @@ std::string HttpHandler::_buildAutoindex(const std::string& fspath, const std::s
 		}
 		else
 		{
-			display = name + "/";
-			href = base + name + "/";
+			display = name;
+			href = base + name;
 		}
 		html << "<a href=\"" << href << "\">" << display << "</a>\n";
 	}
