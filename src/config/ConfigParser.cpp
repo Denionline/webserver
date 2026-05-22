@@ -166,7 +166,12 @@ size_t ConfigParser::parseSize(const std::string& s, int line) const
 	size_t			multiplier = 1;
 	std::string		digits = s;
 
-	if (lastChar == 'k')
+	if (lastChar == 'b')
+	{
+		multiplier = 1;
+		digits = s.substr(0, s.size() - 1);
+	}
+	else if (lastChar == 'k')
 	{
 		multiplier = 1024;
 		digits = s.substr(0, s.size() - 1);
