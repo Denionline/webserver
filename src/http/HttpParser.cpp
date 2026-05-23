@@ -78,17 +78,18 @@ bool	HttpParser::feed(const char* data, size_t len)
 			while (true) {
 				size_t	crlf = _buffer.find("\r\n");
 				if (crlf == std::string::npos) {
-					return false;
+					return true;
 				}
 
 				size_t	chunk_size = std::strtoul(_buffer.substr(0, crlf).c_str(), NULL, 16);
 				if (chunk_size == 0) {
+					_buffer.erase(0, crlf + 4);
 					_stage = DONE;
 					return (true);
 				}
 
 				if (_buffer.size() < crlf + 2 + chunk_size + 2) {
-					return (false);
+					break;
 				}
 
 				_request.appendBody(_buffer.substr(crlf + 2, chunk_size));
@@ -105,7 +106,7 @@ bool	HttpParser::feed(const char* data, size_t len)
 			_stage = DONE;
 		}
 	}
-	return (_stage == DONE || !_error);
+	return (!_error);
 }
 
 const	HttpRequest& HttpParser::getRequest() const {
