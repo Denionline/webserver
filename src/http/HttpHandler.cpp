@@ -247,7 +247,10 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 				res.setBody(contents.str(), getMime(indexPath));
 				return;
 			}
-			_buildErrorResponse(res, server, 403, "Forbidden");
+			if (ifs.good())
+				_buildErrorResponse(res, server, 403, "Forbidden");
+			else
+				_buildErrorResponse(res, server, 404, "Not Found");
 			return;
 		}
 
