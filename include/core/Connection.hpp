@@ -33,6 +33,7 @@ class Connection
 		const ServerConfig&		_cfg;
 		time_t					_lastActivity;
 		size_t					_writePos;
+		size_t					_bytesReceived;
 		std::string				_writeBuf;
 		HttpParser				_parser;
 		int						_cgiFd;

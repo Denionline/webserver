@@ -34,13 +34,15 @@ std::vector<std::string> CgiHandler::_buildEnvStrings() const
 {
 	std::vector<std::string> env;
 	std::ostringstream clStream;
+	std::string requestPath = _req.getPath();
 
 	clStream << _req.getBody().size();
 	env.push_back("REQUEST_METHOD=" + _req.getMethod());
+	env.push_back("REQUEST_URI=" + _req.getUri());
 	env.push_back("SCRIPT_FILENAME=" + _fspath);
-	env.push_back("SCRIPT_NAME=" + _req.getPath());
-	env.push_back("PATH_INFO=");
-	env.push_back("PATH_TRANSLATED=");
+	env.push_back("SCRIPT_NAME=");
+	env.push_back("PATH_INFO=" + requestPath);
+	env.push_back("PATH_TRANSLATED=" + _fspath);
 	env.push_back("QUERY_STRING=" + _req.getQuery());
 	env.push_back("CONTENT_TYPE=" + _req.getHeader("content-type"));
 	env.push_back("CONTENT_LENGTH=" + clStream.str());
@@ -198,6 +200,7 @@ CgiStartResult CgiHandler::start() const
 	CgiStartResult result;
 	std::vector<std::string> envStrings = _buildEnvStrings();
 	std::vector<char*> envp;
+	(void)_loc;
 
 	for (size_t i = 0; i < envStrings.size(); ++i)
 		envp.push_back(const_cast<char*>(envStrings[i].c_str()));

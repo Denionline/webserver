@@ -11,7 +11,7 @@ static bool isCgiRequest(const LocationConfig& loc, const std::string& fspath)
 		return (false);
 	if (CgiHandler::findInterpreter(loc, fspath).empty())
 		return (false);
-	
+
 	struct stat st;
 
 	return (stat(fspath.c_str(), &st) == 0 && S_ISREG(st.st_mode));
@@ -235,7 +235,10 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 		if (!loc.index.empty())
 		{
-			std::string indexPath = fspath + "/" + loc.index;
+			std::string indexName = loc.index;
+			if (!indexName.empty() && indexName[0] == '/')
+				indexName = indexName.substr(1);
+			std::string indexPath = fspath + "/" + indexName;
 			std::ifstream ifs(indexPath.c_str(), std::ios::binary);
 
 			if (ifs.is_open())
@@ -418,7 +421,8 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	bool methodOk = false;
 	for (size_t i = 0; i < loc->methods.size(); ++i)
 	{
-		if (loc->methods[i] == req.getMethod())
+		// Allow HEAD when GET is permitted by configuration
+		if (loc->methods[i] == req.getMethod() || (req.getMethod() == "HEAD" && loc->methods[i] == "GET"))
 		{
 			methodOk = true;
 			break;
@@ -465,6 +469,18 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		_buildDeleteResponse(res, req, *loc, server);
 	else
 		_buildErrorResponse(res, server, 501, "Not Implemented");
+
+	// For HEAD requests, return the same headers as GET but no body.
+	if (req.getMethod() == "HEAD")
+	{
+		std::string cl = res.getHeader("Content-Length");
+		std::string ct = res.getHeader("Content-Type");
+		res.setBody("");
+		if (!cl.empty())
+			res.setHeader("Content-Length", cl);
+		if (!ct.empty())
+			res.setHeader("Content-Type", ct);
+	}
 
 	return res;
 }

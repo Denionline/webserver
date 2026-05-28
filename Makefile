@@ -82,7 +82,7 @@ DEPS				= $(addprefix $(BUILD_PATH), $(addsuffix .d, $(FILES)))
 # **************************************************************************** #
 
 VERSION				= -std=c++98
-CC					= c++ $(VERSION)
+CC				= c++ $(VERSION) -g -O0 -ggdb3 -fno-pie
 CFLAGS				= -Wall -Wextra -Werror
 IFLAGS				= -MMD $(addprefix -I,$(IPATH))
 MAKE				= make --no-print-directory
@@ -95,7 +95,7 @@ RM					= rm -rf
 all: $(NAME)
 
 $(NAME): $(BUILD_PATH) $(OBJS)
-	@$(CC) $(CFLAGS) $(OBJS) -o $(NAME)
+	@$(CC) $(CFLAGS) $(OBJS) -no-pie -o $(NAME)
 	@printf "\r$(C_YELLOW)[%s] Files compiled $(C_STD)%-30s\n" $$(echo $(OBJS) | wc -w) " "
 	@printf "$(C_MAGENTA)✔ Build finished: $(NAME)$(C_STD)\n"
 

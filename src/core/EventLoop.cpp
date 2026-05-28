@@ -177,8 +177,9 @@ void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 
 				pipeEv.events = EPOLLIN;
 				pipeEv.data.fd = cgiResult.stdoutFd;
-				if (epoll_ctl(epollFd, EPOLL_CTL_ADD, cgiResult.stdoutFd, &pipeEv) == 0)
+				if (epoll_ctl(epollFd, EPOLL_CTL_ADD, cgiResult.stdoutFd, &pipeEv) == 0) {
 					_cgiFdToClientFd[cgiResult.stdoutFd] = fd;
+				}
 				else
 				{
 					close(cgiResult.stdoutFd);
