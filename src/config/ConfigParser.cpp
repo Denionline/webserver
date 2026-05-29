@@ -150,6 +150,8 @@ LocationConfig ConfigParser::parseLocation()
 			parseUploadDirDirective(loc);
 		else if (keyword == "cgi")
 			parseCgiDirective(loc);
+		else if (keyword == "client_max_body_size")
+			parseClientMaxBodySizeDirective(loc);
 		else
 			throw ConfigException(errorMsg("unknown location directive '" + keyword + "'", peek().line));
 	}
@@ -315,6 +317,15 @@ void ConfigParser::parseReturnDirective(LocationConfig& loc)
 		throw ConfigException(errorMsg("invalid HTTP status code '" + code.value + "'", code.line));
 	loc.redirect[static_cast<int>(status)] = path.value;
 	expect(TOKEN_SEMICOLON, "return directive");
+}
+
+void ConfigParser::parseClientMaxBodySizeDirective(LocationConfig& loc)
+{
+	advance();
+
+	const Token&	val = expect(TOKEN_WORD, "client_max_body_size directive");
+	loc.client_max_body_size = parseSize(val.value, val.line);
+	expect(TOKEN_SEMICOLON, "client_max_body_size directive");
 }
 
 void ConfigParser::parseUploadDirDirective(LocationConfig& loc)

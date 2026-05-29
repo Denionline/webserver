@@ -11,10 +11,7 @@ static bool isCgiRequest(const LocationConfig& loc, const std::string& fspath)
 		return (false);
 	if (CgiHandler::findInterpreter(loc, fspath).empty())
 		return (false);
-
-	struct stat st;
-
-	return (stat(fspath.c_str(), &st) == 0 && S_ISREG(st.st_mode));
+	return (true);
 }
 
 HttpHandler::HttpHandler()
@@ -250,10 +247,13 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 				res.setBody(contents.str(), getMime(indexPath));
 				return;
 			}
-			if (ifs.good())
-				_buildErrorResponse(res, server, 403, "Forbidden");
-			else
+			struct stat idxSt;
+			if (stat(indexPath.c_str(), &idxSt) != 0)
+			{
 				_buildErrorResponse(res, server, 404, "Not Found");
+				return;
+			}
+			_buildErrorResponse(res, server, 403, "Forbidden");
 			return;
 		}
 
@@ -310,6 +310,13 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 
 		res.setStatus(201, "Created");
 		res.setBody("File uploaded: " + filename + "\n", "text/plain");
+		return;
+	}
+	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
+	struct stat st;
+	if (fspath.empty() || stat(fspath.c_str(), &st) != 0)
+	{
+		_buildErrorResponse(res, server, 404, "Not Found");
 		return;
 	}
 	_buildErrorResponse(res, server, 500, "Internal Server Error");
@@ -373,6 +380,13 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	{
 		_buildErrorResponse(res, server, 404, "Not Found");
 		return res;
+	}
+
+	size_t maxBody = (loc->client_max_body_size > 0) ? loc->client_max_body_size : server.client_max_body_size;
+	if (maxBody > 0 && req.getBody().size() > maxBody)
+	{
+		_buildErrorResponse(res, server, 413, "Content Too Large");
+		return (res);
 	}
 
 	if (!loc->redirect.empty())
@@ -443,7 +457,7 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		return res;
 	}
 
-	if (req.getMethod() == "GET" || req.getMethod() == "POST")
+	if (req.getMethod() == "GET" || req.getMethod() == "HEAD" || req.getMethod() == "POST")
 	{
 		std::string fspath = _buildFsPath(loc->root, loc->path, req.getPath());
 		if (isCgiRequest(*loc, fspath))
@@ -461,7 +475,7 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 			return (res);
 		}
 	}
-	if (req.getMethod() == "GET")
+	if (req.getMethod() == "GET" || req.getMethod() == "HEAD")
 		_buildGetResponse(res, req, *loc, server);
 	else if (req.getMethod() == "POST")
 		_buildPostResponse(res, req, *loc, server);

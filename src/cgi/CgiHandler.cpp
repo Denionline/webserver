@@ -1,4 +1,7 @@
 #include <CgiHandler.hpp>
+#include <poll.h>
+#include <fcntl.h>
+#include <ctime>
 
 CgiHandler::CgiHandler(	const HttpRequest& req, const ServerConfig& server, const LocationConfig& loc,
 						const std::string& fspath, const std::string& interpreter)
@@ -257,22 +260,104 @@ CgiStartResult CgiHandler::start() const
 	close(stdinPipe[0]);
 	close(stdoutPipe[1]);
 
+	fcntl(stdinPipe[1], F_SETFL, O_NONBLOCK);
+	fcntl(stdoutPipe[0], F_SETFL, O_NONBLOCK);
+
 	const std::string& body = _req.getBody();
+	size_t written = 0;
+	bool stdinDone = body.empty();
+	if (stdinDone)
+		close(stdinPipe[1]);
 
-	if (!body.empty())
+	bool stdoutDone = false;
+	std::string stdoutBuf;
+	time_t deadline = std::time(NULL) + CGI_TIMEOUT_SECONDS;
+
+	while (!stdinDone || !stdoutDone)
 	{
-		size_t written = 0;
-		while (written < body.size())
+		if (std::time(NULL) > deadline)
 		{
-			ssize_t n = write(stdinPipe[1], body.c_str() + written, body.size() - written);
+			if (!stdinDone) close(stdinPipe[1]);
+			if (!stdoutDone) close(stdoutPipe[0]);
+			kill(pid, SIGKILL);
+			int st = 0;
+			waitpid(pid, &st, 0);
+			result.preRead = stdoutBuf;
+			result.pid = pid;
+			result.exitStatus = st;
+			result.ok = true;
+			return (result);
+		}
 
-			if (n <= 0)
-				break ;
-			written += static_cast<size_t>(n);
+		struct pollfd fds[2];
+		nfds_t nfds = 0;
+
+		if (!stdinDone)
+		{
+			fds[nfds].fd = stdinPipe[1];
+			fds[nfds].events = POLLOUT;
+			fds[nfds].revents = 0;
+			++nfds;
+		}
+		if (!stdoutDone)
+		{
+			fds[nfds].fd = stdoutPipe[0];
+			fds[nfds].events = POLLIN;
+			fds[nfds].revents = 0;
+			++nfds;
+		}
+
+		int ret = poll(fds, nfds, 1000);
+		if (ret < 0)
+		{
+			if (errno == EINTR)
+				continue;
+			break;
+		}
+		if (ret == 0)
+			continue;
+
+		for (nfds_t i = 0; i < nfds; ++i)
+		{
+			if (!stdinDone && fds[i].fd == stdinPipe[1] && (fds[i].revents & POLLOUT))
+			{
+				ssize_t n = write(stdinPipe[1], body.c_str() + written, body.size() - written);
+				if (n > 0)
+					written += static_cast<size_t>(n);
+				if (n <= 0 || written >= body.size())
+				{
+					close(stdinPipe[1]);
+					stdinDone = true;
+				}
+			}
+			if (fds[i].fd == stdoutPipe[0])
+			{
+				if (fds[i].revents & POLLIN)
+				{
+					char buf[CGI_READ_CHUNKS];
+					ssize_t n = read(stdoutPipe[0], buf, sizeof(buf));
+					if (n > 0)
+						stdoutBuf.append(buf, static_cast<size_t>(n));
+					else
+					{
+						close(stdoutPipe[0]);
+						stdoutDone = true;
+					}
+				}
+				else if (fds[i].revents & (POLLHUP | POLLERR))
+				{
+					close(stdoutPipe[0]);
+					stdoutDone = true;
+				}
+			}
 		}
 	}
-	close(stdinPipe[1]);
-	result.stdoutFd = stdoutPipe[0];
+
+	if (!stdinDone) close(stdinPipe[1]);
+	if (!stdoutDone) close(stdoutPipe[0]);
+
+	result.preRead = stdoutBuf;
+	result.stdoutFd = -1;
 	result.pid = pid;
 	result.ok = true;
 	return (result);

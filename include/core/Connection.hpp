@@ -40,6 +40,7 @@ class Connection
 		pid_t					_cgiPid;
 		time_t					_cgiStart;
 		std::string				_cgiOutput;
+		int						_cgiExitStatus;
 
 		void					_buildParseErrorResponse();
 		void					resetForNextRequest();
