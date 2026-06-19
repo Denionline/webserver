@@ -15,8 +15,9 @@ struct LocationConfig
 	std::vector<std::string>			methods;
 	std::map<int, std::string>			redirect;
 	std::map<std::string, std::string>	cgi_extensions;
+	size_t								client_max_body_size;
 
-	LocationConfig() : autoindex(false) {}
+	LocationConfig() : autoindex(false), client_max_body_size(0) {}
 };
 
 struct ServerConfig

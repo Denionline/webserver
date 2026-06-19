@@ -11,10 +11,7 @@ static bool isCgiRequest(const LocationConfig& loc, const std::string& fspath)
 		return (false);
 	if (CgiHandler::findInterpreter(loc, fspath).empty())
 		return (false);
-	
-	struct stat st;
-
-	return (stat(fspath.c_str(), &st) == 0 && S_ISREG(st.st_mode));
+	return (true);
 }
 
 HttpHandler::HttpHandler()
@@ -235,7 +232,10 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 		if (!loc.index.empty())
 		{
-			std::string indexPath = fspath + "/" + loc.index;
+			std::string indexName = loc.index;
+			if (!indexName.empty() && indexName[0] == '/')
+				indexName = indexName.substr(1);
+			std::string indexPath = fspath + "/" + indexName;
 			std::ifstream ifs(indexPath.c_str(), std::ios::binary);
 
 			if (ifs.is_open())
@@ -245,6 +245,12 @@ void HttpHandler::_buildGetResponse(HttpResponse& res, const HttpRequest& req, c
 
 				res.setStatus(200, "OK");
 				res.setBody(contents.str(), getMime(indexPath));
+				return;
+			}
+			struct stat idxSt;
+			if (stat(indexPath.c_str(), &idxSt) != 0)
+			{
+				_buildErrorResponse(res, server, 404, "Not Found");
 				return;
 			}
 			_buildErrorResponse(res, server, 403, "Forbidden");
@@ -304,6 +310,13 @@ void HttpHandler::_buildPostResponse(HttpResponse& res, const HttpRequest& req, 
 
 		res.setStatus(201, "Created");
 		res.setBody("File uploaded: " + filename + "\n", "text/plain");
+		return;
+	}
+	std::string fspath = _buildFsPath(loc.root, loc.path, req.getUri());
+	struct stat st;
+	if (fspath.empty() || stat(fspath.c_str(), &st) != 0)
+	{
+		_buildErrorResponse(res, server, 404, "Not Found");
 		return;
 	}
 	_buildErrorResponse(res, server, 500, "Internal Server Error");
@@ -369,6 +382,13 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		return res;
 	}
 
+	size_t maxBody = (loc->client_max_body_size > 0) ? loc->client_max_body_size : server.client_max_body_size;
+	if (maxBody > 0 && req.getBody().size() > maxBody)
+	{
+		_buildErrorResponse(res, server, 413, "Content Too Large");
+		return (res);
+	}
+
 	if (!loc->redirect.empty())
 	{
 		std::map<int, std::string>::const_iterator it = loc->redirect.begin();
@@ -415,7 +435,8 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	bool methodOk = false;
 	for (size_t i = 0; i < loc->methods.size(); ++i)
 	{
-		if (loc->methods[i] == req.getMethod())
+		// Allow HEAD when GET is permitted by configuration
+		if (loc->methods[i] == req.getMethod() || (req.getMethod() == "HEAD" && loc->methods[i] == "GET"))
 		{
 			methodOk = true;
 			break;
@@ -436,7 +457,7 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		return res;
 	}
 
-	if (req.getMethod() == "GET" || req.getMethod() == "POST")
+	if (req.getMethod() == "GET" || req.getMethod() == "HEAD" || req.getMethod() == "POST")
 	{
 		std::string fspath = _buildFsPath(loc->root, loc->path, req.getPath());
 		if (isCgiRequest(*loc, fspath))
@@ -454,7 +475,7 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 			return (res);
 		}
 	}
-	if (req.getMethod() == "GET")
+	if (req.getMethod() == "GET" || req.getMethod() == "HEAD")
 		_buildGetResponse(res, req, *loc, server);
 	else if (req.getMethod() == "POST")
 		_buildPostResponse(res, req, *loc, server);
@@ -462,6 +483,18 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		_buildDeleteResponse(res, req, *loc, server);
 	else
 		_buildErrorResponse(res, server, 501, "Not Implemented");
+
+	// For HEAD requests, return the same headers as GET but no body.
+	if (req.getMethod() == "HEAD")
+	{
+		std::string cl = res.getHeader("Content-Length");
+		std::string ct = res.getHeader("Content-Type");
+		res.setBody("");
+		if (!cl.empty())
+			res.setHeader("Content-Length", cl);
+		if (!ct.empty())
+			res.setHeader("Content-Type", ct);
+	}
 
 	return res;
 }

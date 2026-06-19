@@ -33,12 +33,14 @@ class Connection
 		const ServerConfig&		_cfg;
 		time_t					_lastActivity;
 		size_t					_writePos;
+		size_t					_bytesReceived;
 		std::string				_writeBuf;
 		HttpParser				_parser;
 		int						_cgiFd;
 		pid_t					_cgiPid;
 		time_t					_cgiStart;
 		std::string				_cgiOutput;
+		int						_cgiExitStatus;
 
 		void					_buildParseErrorResponse();
 		void					resetForNextRequest();

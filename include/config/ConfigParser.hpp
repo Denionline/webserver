@@ -36,6 +36,7 @@ class ConfigParser
 		void						parseReturnDirective(LocationConfig& loc);
 		void						parseUploadDirDirective(LocationConfig& loc);
 		void						parseCgiDirective(LocationConfig& loc);
+		void						parseClientMaxBodySizeDirective(LocationConfig& loc);
 
 		std::string					errorMsg(const std::string& msg, int line) const;
 

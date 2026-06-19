@@ -20,11 +20,13 @@
 
 struct CgiStartResult
 {
-	int		stdoutFd;
-	pid_t	pid;
-	bool	ok;
+	int			stdoutFd;
+	pid_t		pid;
+	bool		ok;
+	std::string	preRead;
+	int			exitStatus;
 
-	CgiStartResult() : stdoutFd(-1), pid(-1), ok(false) {}
+	CgiStartResult() : stdoutFd(-1), pid(-1), ok(false), exitStatus(-1) {}
 };
 
 class CgiHandler
