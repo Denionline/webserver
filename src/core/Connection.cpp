@@ -174,8 +174,6 @@ CgiStartResult Connection::doProcess(const Config& cfg)
 	}
 
 	const HttpRequest& req = _parser.getRequest();
-	std::cout << "[DEBUG] doProcess: client_max_body_size=" << _cfg.client_max_body_size
-			  << " request_body_size=" << req.getBody().size() << std::endl;
 	HttpHandler handler;
 	CgiStartResult cgiResult;
 	HttpResponse res = handler.handleRequest(req, cfg, _cfg, &cgiResult);
@@ -229,13 +227,10 @@ void Connection::doWrite()
 	const HttpRequest& req = _parser.getRequest();
 	std::string connHeader = req.getHeader("connection");
 
-	// Log the status line of the response we just sent for debugging.
 	{
 		size_t pos = _writeBuf.find("\r\n");
-		if (pos != std::string::npos)
-		{
+		if (pos != std::string::npos) {
 			std::string statusLine = _writeBuf.substr(0, pos);
-			std::cout << "[DEBUG] doWrite: response status='" << statusLine << "'" << std::endl;
 		}
 	}
 

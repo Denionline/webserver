@@ -82,7 +82,7 @@ DEPS				= $(addprefix $(BUILD_PATH), $(addsuffix .d, $(FILES)))
 # **************************************************************************** #
 
 VERSION				= -std=c++98
-CC				= c++ $(VERSION) -g -O0 -ggdb3 -fno-pie
+CC					= c++ $(VERSION)
 CFLAGS				= -Wall -Wextra -Werror
 IFLAGS				= -MMD $(addprefix -I,$(IPATH))
 MAKE				= make --no-print-directory
