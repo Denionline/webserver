@@ -1,191 +1,96 @@
-# Webserv
+*This project has been created as part of the 42 curriculum by dximenes, nsaraiva, alebarbo.*
 
-*This project has been created as part of the 42 curriculum by <your_login>.*
+# webserv
 
----
+## Description
+`webserv` is a custom HTTP server written in **C++98**.
 
-## 📌 Description
+The goal of the project is to understand how a real web server works at a low level: socket lifecycle, event-driven I/O, HTTP request parsing, routing through a config file, static file serving, uploads, CGI execution, and error handling.
 
-The **Webserv** project consists of building a fully functional **HTTP web server in C++ (C++98 standard)** from scratch.
+This implementation is based on a **single non-blocking epoll loop** and supports multiple listening sockets configured through `.conf` files.
 
-The goal is to understand how the web works at a low level by implementing the core mechanisms behind client-server communication using the HTTP protocol.
+### Implemented features
+- Non-blocking server using `epoll`.
+- Multiple listeners (`host:port`) from configuration.
+- HTTP methods: `GET`, `POST`, `DELETE` (and `HEAD` handling via `GET` logic).
+- Static file serving with MIME type detection.
+- Route matching by longest prefix (`location` blocks).
+- Route-level method filtering (`405 Method Not Allowed` + `Allow` header).
+- Upload support via `upload_dir`.
+- Directory listing support (`autoindex`) and index-file serving.
+- Route redirections (`return` directive).
+- CGI execution by extension mapping (`cgi .ext /path/to/interpreter`).
+- Configurable max request body size at server/location level.
+- Custom error pages (with fallback default generated HTML).
+- Connection timeout and CGI timeout handling.
 
-This project recreates the behavior of a real web server, handling incoming connections from web browsers, processing HTTP requests, and sending appropriate HTTP responses. All networking, parsing, and response handling are implemented manually using system calls.
-
----
-
-## Folder Structure
-
-```
-webserv/
-├─ Makefile
-├─ README.md
-├─ conf/
-│  ├─ default.conf
-│  ├─ examples/
-│  │  ├─ static_site.conf
-│  │  └─ cgi_upload.conf
-│  └─ error_pages/
-│     ├─ 404.html
-│     └─ 50x.html
-├─ www/
-│  ├─ site1/
-│  │  ├─ index.html
-│  │  ├─ assets/
-│  │  │  ├─ style.css
-│  │  │  └─ logo.png
-│  │  └─ downloads/
-│  └─ site2/
-│     └─ index.html
-├─ cgi-bin/
-│  ├─ hello.py
-│  └─ upload.py
-├─ uploads/
-│  └─ .gitkeep
-├─ include/
-│  ├─ core/
-│  │  ├─ Server.hpp
-│  │  ├─ Connection.hpp
-│  │  ├─ EventLoop.hpp              # poll()/select() wrapper
-│  │  └─ Socket.hpp
-│  ├─ http/
-│  │  ├─ HttpRequest.hpp
-│  │  ├─ HttpResponse.hpp
-│  │  ├─ HttpParser.hpp
-│  │  ├─ HttpStatus.hpp
-│  │  └─ MimeTypes.hpp
-│  ├─ config/
-│  │  ├─ Config.hpp                 # parsed model (servers/locations)
-│  │  ├─ ConfigParser.hpp
-│  │  └─ ConfigTokenizer.hpp
-│  ├─ routing/
-│  │  ├─ Router.hpp                 # choose location block, method checks
-│  │  └─ Location.hpp
-│  ├─ cgi/
-│  │  ├─ CgiHandler.hpp
-│  │  └─ CgiEnv.hpp                 # env var builder
-│  └─ utils/
-│     ├─ Logger.hpp
-│     ├─ String.hpp                 # split/trim helpers, etc.
-│     ├─ FileSystem.hpp             # stat/open/read helpers
-│     └─ Error.hpp                  # exceptions/status mapping
-├─ src/
-│  ├─ main.cpp
-│  ├─ core/
-│  │  ├─ Server.cpp
-│  │  ├─ Connection.cpp
-│  │  ├─ EventLoop.cpp
-│  │  └─ Socket.cpp
-│  ├─ http/
-│  │  ├─ HttpRequest.cpp
-│  │  ├─ HttpResponse.cpp
-│  │  ├─ HttpParser.cpp
-│  │  ├─ HttpStatus.cpp
-│  │  └─ MimeTypes.cpp
-│  ├─ config/
-│  │  ├─ Config.cpp
-│  │  ├─ ConfigParser.cpp
-│  │  └─ ConfigTokenizer.cpp
-│  ├─ routing/
-│  │  ├─ Router.cpp
-│  │  └─ Location.cpp
-│  ├─ cgi/
-│  │  ├─ CgiHandler.cpp
-│  │  └─ CgiEnv.cpp
-│  └─ utils/
-│     ├─ Logger.cpp
-│     ├─ String.cpp
-│     ├─ FileSystem.cpp
-│     └─ Error.cpp
-└─ .build/
-└─ (object files, binaries, etc. — ideally gitignored)
+## Instructions
+### 1) Build
+```bash
+make
 ```
 
-## 🎯 Objectives
+### 2) Run
+```bash
+./webserv conf/default.conf
+```
 
-- Understand the **HTTP protocol**
-- Learn **TCP/IP socket programming**
-- Build a **non-blocking server**
-- Handle multiple clients simultaneously
-- Implement HTTP methods:
-  - `GET`
-  - `POST`
-  - `DELETE`
-- Serve **static websites**
-- Handle file uploads and CGI execution
+> Important: this code expects a configuration file argument.
 
----
+### 3) Open in browser
+With default sample config:
+- http://127.0.0.1:9090/
+- http://127.0.0.1:9090/uploads
+- http://127.0.0.1:9090/storage
 
-## ⚙️ Features
+### 4) Test with curl
+Upload text:
+```bash
+curl -i -X POST --data 'hello webserv' http://127.0.0.1:9090/upload/test.txt
+```
 
-### 1. Non-blocking Architecture
-- Uses `poll()` (or equivalent) for all I/O operations
-- Handles multiple clients in a single event loop
-- Monitors read and write operations simultaneously
+Fetch uploaded file:
+```bash
+curl -i http://127.0.0.1:9090/upload/test.txt
+```
 
----
+Delete uploaded file:
+```bash
+curl -i -X DELETE http://127.0.0.1:9090/upload/test.txt
+```
 
-### 2. HTTP Request Handling
-- Parses HTTP requests
-- Validates headers and structure
-- Returns correct HTTP responses and status codes
-- Ensures no request hangs indefinitely
+### 5) Configuration notes
+Sample configs are in:
+- `conf/default.conf`
+- `conf/tester.conf`
 
----
+Paths inside these files are absolute in this repository version. Adjust `root`, `upload_dir`, and CGI interpreter paths for your machine before running evaluations.
 
-### 3. Configuration File
-The server is configured via a file (similar to NGINX):
+## Project structure
+- `src/core/`: sockets, server bootstrap, epoll loop, connection state machine.
+- `src/http/`: HTTP parser, request/response objects, request handler.
+- `src/config/`: tokenizer, parser, semantic validation for config files.
+- `src/cgi/`: CGI process setup, environment/argv, output parsing.
+- `src/utils/`: signal handling.
+- `conf/`: runtime configuration and custom error pages.
+- `www/`: static pages for home/upload/storage demos.
 
-- Define multiple ports and interfaces
-- Configure routes (URLs)
-- Set:
-  - Allowed HTTP methods
-  - Root directories
-  - Index files
-  - Directory listing
-  - Upload paths
-  - Redirections
-  - Custom error pages
+## Resources
+### HTTP and server references
+- RFC 7230 / RFC 7231 (HTTP/1.1 message syntax and semantics)
+- MDN HTTP documentation: https://developer.mozilla.org/en-US/docs/Web/HTTP
+- NGINX docs (behavior comparison and config inspiration): https://nginx.org/en/docs/
+- `man 2 epoll`, `man 2 socket`, `man 2 recv`, `man 2 send`, `man 2 execve`
 
----
+### C++98 and system programming
+- cppreference (language/library reference): https://en.cppreference.com/
+- Beej’s Guide to Network Programming: https://beej.us/guide/bgnet/
 
-### 4. Static File Serving
-- Serves HTML, CSS, images, and other files
-- Handles missing files with proper error responses
+### How AI was used
+AI assistance was used to support productivity tasks while keeping full ownership of implementation decisions:
+- reviewing and rewriting documentation wording,
+- checking architecture summaries,
+- suggesting test cases and edge-case checklists,
+- helping draft this README.
 
----
-
-### 5. File Uploads
-- Supports client file uploads via POST
-- Stores files in configured locations
-- Enforces size limits
-
----
-
-### 6. CGI Support
-- Executes external scripts (e.g., PHP, Python)
-- Passes request data through environment variables
-- Returns script output as HTTP responses
-
----
-
-### 7. Error Handling
-- Must never crash
-- Handles invalid requests and disconnections
-- Provides default error pages
-
----
-
-### 8. Multi-port Support
-- Listens on multiple ports
-- Serves different configurations per port
-
----
-
-## 🧠 Technical Constraints
-
-- Language: **C++98**
-- No external libraries allowed
-- Compilation flags:
-  ```bash
-  -Wall -Wextra -Werror -std=c++98
+All generated content was manually reviewed and adapted to match the actual codebase behavior.
