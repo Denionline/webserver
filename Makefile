@@ -117,7 +117,7 @@ fclean: clean
 re: fclean all
 
 folders:
-	@mkdir -p YoupiBanane/nop YoupiBanane/Yeah
+	@mkdir -p YoupiBanane/nop YoupiBanane/Yeah post_body_uploads
 	@touch YoupiBanane/youpi.bad_extension YoupiBanane/youpi.bla
 	@touch YoupiBanane/nop/youpi.bad_extension YoupiBanane/nop/other.pouic
 	@touch YoupiBanane/Yeah/not_happy.bad_extension
