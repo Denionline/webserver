@@ -115,3 +115,9 @@ fclean: clean
 	@$(RM) $(NAME)
 
 re: fclean all
+
+folders:
+	@mkdir -p YoupiBanane/nop YoupiBanane/Yeah
+	@touch YoupiBanane/youpi.bad_extension YoupiBanane/youpi.bla
+	@touch YoupiBanane/nop/youpi.bad_extension YoupiBanane/nop/other.pouic
+	@touch YoupiBanane/Yeah/not_happy.bad_extension
