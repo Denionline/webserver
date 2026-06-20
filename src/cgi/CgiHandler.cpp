@@ -199,7 +199,7 @@ void CgiHandler::parseCgiOutput(HttpResponse& res, const std::string& output) co
 
 CgiStartResult CgiHandler::start() const
 {
-	CgiStartResult result;
+	CgiStartResult    result;
 	std::vector<std::string> envStrings = _buildEnvStrings();
 	std::vector<char*> envp;
 	(void)_loc;

@@ -1,9 +1,10 @@
 #include <Connection.hpp>
+#include <iostream>
 
 Connection::Connection(int fd, const ServerConfig& cfg)
 		: _fd(fd), _state(STATE_READING), _cfg(cfg), _lastActivity(std::time(NULL)), _writePos(0), _bytesReceived(0),
 			_writeBuf(), _parser(), _cgiFd(-1), _cgiStdinFd(-1), _cgiStdinWritten(0),
-			_cgiPid(-1), _cgiStart(0), _cgiExitStatus(-1)
+			_cgiPid(-1), _cgiStart(0), _cgiExitStatus(-1), _forceDisconnect(false)
 {
 }
 
@@ -12,7 +13,7 @@ Connection::Connection(const Connection& copy)
 	  _writePos(copy._writePos), _bytesReceived(copy._bytesReceived), _writeBuf(copy._writeBuf), _parser(copy._parser),
 	  _cgiFd(copy._cgiFd), _cgiStdinFd(copy._cgiStdinFd), _cgiStdinWritten(copy._cgiStdinWritten),
 	  _cgiPid(copy._cgiPid), _cgiStart(copy._cgiStart), _cgiOutput(copy._cgiOutput),
-	  _cgiExitStatus(copy._cgiExitStatus)
+	  _cgiExitStatus(copy._cgiExitStatus), _forceDisconnect(copy._forceDisconnect)
 {
 }
 
@@ -90,14 +91,17 @@ void Connection::resetForNextRequest()
 	_parser.reset();
 	_state = STATE_READING;
 	_bytesReceived = 0;
+	_forceDisconnect = false;
 }
 
 void Connection::_buildParseErrorResponse()
 {
+	std::cerr << "[DEBUG] fd=" << _fd << " parse error: "
+		<< _parser.getError() << std::endl;
 	std::ostringstream oss;
 	oss << "HTTP/1.1 400 Bad Request\r\n"
 		<< "Content-Type: text/html\r\n"
-		<< "Content-Length: 49\r\n"
+		<< "Content-Length: 50\r\n"
 		<< "Connection: close\r\n"
 		<< "\r\n"
 		<< "<html><body><h1>400 Bad Request</h1></body></html>";
@@ -116,6 +120,23 @@ void Connection::doRead()
 
 		if (!_parser.feed(buf, static_cast<size_t>(n)))
 		{
+			std::cerr << "[DO_READ] fd=" << _fd << " parse failed: "
+				<< _parser.getError() << std::endl;
+			std::cerr << "[DO_READ] raw data (" << n << " bytes): [";
+			for (ssize_t i = 0; i < n && i < 80; ++i)
+			{
+				if (buf[i] >= 32 && buf[i] < 127)
+					std::cerr << buf[i];
+				else if (buf[i] == '\r')
+					std::cerr << "\\r";
+				else if (buf[i] == '\n')
+					std::cerr << "\\n";
+				else
+					std::cerr << "\\x" << std::hex << (unsigned char)buf[i] << std::dec;
+			}
+			if (n > 80)
+				std::cerr << "...";
+			std::cerr << "]" << std::endl;
 			_buildParseErrorResponse();
 			_state = STATE_WRITING;
 			return ;
@@ -235,15 +256,18 @@ void Connection::doWrite()
 	if (_writePos < _writeBuf.size())
 		return ;
 
+	if (_forceDisconnect || !_parser.isComplete())
+	{
+		if (_forceDisconnect)
+			std::cerr << "[DEBUG] fd=" << _fd << " force disconnect" << std::endl;
+		else
+			std::cerr << "[DEBUG] fd=" << _fd << " parse incomplete, disconnecting" << std::endl;
+		_state = STATE_DISCONNECTING;
+		return ;
+	}
+
 	const HttpRequest& req = _parser.getRequest();
 	std::string connHeader = req.getHeader("connection");
-
-	{
-		size_t pos = _writeBuf.find("\r\n");
-		if (pos != std::string::npos) {
-			std::string statusLine = _writeBuf.substr(0, pos);
-		}
-	}
 
 	if (req.getVersion() == "HTTP/1.1" && connHeader != "close")
 		resetForNextRequest();
@@ -261,7 +285,9 @@ void Connection::doCgiRead()
 		_cgiOutput.append(buf, static_cast<size_t>(nr));
 		_lastActivity = std::time(NULL);
 	}
-	else
+	else if (nr == 0)
+		doCgiFinish();
+	else if (errno != EAGAIN)
 		doCgiFinish();
 }
 
@@ -327,7 +353,7 @@ void Connection::doCgiFinish()
 
 	HttpResponse res;
 
-	if (result < 0 || (WIFEXITED(status) && WEXITSTATUS(status) != 0))
+	if (result < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
 	{
 		res.setStatus(500, "Internal Server Error");
 		res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
@@ -340,6 +366,10 @@ void Connection::doCgiFinish()
 		CgiHandler cgi(dummyReq, dummySrv, dummyLoc, "", "");
 		cgi.parseCgiOutput(res, _cgiOutput);
 	}
+	std::cerr << "[CGI_DONE] fd=" << _fd
+		<< " output=" << _cgiOutput.size()
+		<< " body=" << res.getBody().size()
+		<< std::endl;
 	_cgiOutput.clear();
 	_writeBuf = res.serialize();
 	_writePos = 0;
@@ -366,6 +396,7 @@ void Connection::doCgiTimeout()
 	}
 	_cgiExitStatus = -1;
 	_cgiOutput.clear();
+	_forceDisconnect = true;
 
 	HttpResponse res;
 

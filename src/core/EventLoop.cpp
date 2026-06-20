@@ -152,6 +152,17 @@ void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 			{
 				epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
 				_cgiFdToClientFd.erase(cgiIt);
+
+				{
+					std::map<int, int>::iterator	sit = _cgiStdinFdToClientFd.begin();
+					while (sit != _cgiStdinFdToClientFd.end())
+					{
+						if (sit->second == clientFd)
+							_cgiStdinFdToClientFd.erase(sit++);
+						else
+							++sit;
+					}
+				}
 			}
 			if (conn->getState() == STATE_DISCONNECTING)
 				closeConnection(clientFd, epollFd);
@@ -348,7 +359,10 @@ void EventLoop::checkTimeouts(int epollFd)
 		}
 	}
 	for (size_t i = 0; i < timedOutPipes.size(); ++i)
+	{
 		_cgiFdToClientFd.erase(timedOutPipes[i]);
+		_cgiStdinFdToClientFd.erase(timedOutPipes[i]);
+	}
 	for (size_t i = 0; i < toClose.size(); ++i)
 		closeConnection(toClose[i], epollFd);
 }

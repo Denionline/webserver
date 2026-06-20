@@ -14,7 +14,7 @@
 #include <iostream>
 #include <cstring>
 
-#define READ_CHUNK 4096
+#define READ_CHUNK 65536
 
 enum ConnectionState
 {
@@ -43,6 +43,7 @@ class Connection
 		time_t					_cgiStart;
 		std::string				_cgiOutput;
 		int						_cgiExitStatus;
+		bool					_forceDisconnect;
 
 		void					_buildParseErrorResponse();
 		void					resetForNextRequest();

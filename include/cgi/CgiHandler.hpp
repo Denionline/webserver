@@ -16,7 +16,7 @@
 # include <sys/stat.h>
 
 # define CGI_TIMEOUT_SECONDS	10
-# define CGI_READ_CHUNKS		4096
+# define CGI_READ_CHUNKS		65536
 
 struct CgiStartResult
 {
