@@ -37,6 +37,8 @@ class Connection
 		std::string				_writeBuf;
 		HttpParser				_parser;
 		int						_cgiFd;
+		int						_cgiStdinFd;
+		size_t					_cgiStdinWritten;
 		pid_t					_cgiPid;
 		time_t					_cgiStart;
 		std::string				_cgiOutput;
@@ -58,9 +60,11 @@ class Connection
 		CgiStartResult			doProcess(const Config& cfg);
 		void					doWrite();
 		void					doCgiRead();
+		bool					doCgiStdinWrite();
 		void					doCgiFinish();
 		void					doCgiTimeout();
 		int						getCgiFd() const;
+		int						getCgiStdinFd() const;
 		pid_t					getCgiPid() const;
 		time_t					getCgiStart() const;
 };

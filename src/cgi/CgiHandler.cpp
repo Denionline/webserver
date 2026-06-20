@@ -1,5 +1,4 @@
 #include <CgiHandler.hpp>
-#include <poll.h>
 #include <fcntl.h>
 #include <ctime>
 
@@ -265,101 +264,52 @@ CgiStartResult CgiHandler::start() const
 
 	const std::string& body = _req.getBody();
 	size_t written = 0;
-	bool stdinDone = body.empty();
-	if (stdinDone)
-		close(stdinPipe[1]);
 
-	bool stdoutDone = false;
-	std::string stdoutBuf;
-	time_t deadline = std::time(NULL) + CGI_TIMEOUT_SECONDS;
+	result.pid = pid;
+	result.ok = true;
 
-	while (!stdinDone || !stdoutDone)
+	if (body.empty())
 	{
-		if (std::time(NULL) > deadline)
+		close(stdinPipe[1]);
+		result.stdinFd = -1;
+	}
+	else
+	{
+		ssize_t n = write(stdinPipe[1], body.c_str(), body.size());
+		if (n > 0)
+			written = static_cast<size_t>(n);
+		if (written >= body.size())
 		{
-			if (!stdinDone) close(stdinPipe[1]);
-			if (!stdoutDone) close(stdoutPipe[0]);
-			kill(pid, SIGKILL);
-			int st = 0;
-			waitpid(pid, &st, 0);
-			result.preRead = stdoutBuf;
-			result.pid = pid;
-			result.exitStatus = st;
-			result.ok = true;
-			return (result);
+			close(stdinPipe[1]);
+			result.stdinFd = -1;
 		}
-
-		struct pollfd fds[2];
-		nfds_t nfds = 0;
-
-		if (!stdinDone)
+		else
 		{
-			fds[nfds].fd = stdinPipe[1];
-			fds[nfds].events = POLLOUT;
-			fds[nfds].revents = 0;
-			++nfds;
-		}
-		if (!stdoutDone)
-		{
-			fds[nfds].fd = stdoutPipe[0];
-			fds[nfds].events = POLLIN;
-			fds[nfds].revents = 0;
-			++nfds;
-		}
-
-		int ret = poll(fds, nfds, 1000);
-		if (ret < 0)
-		{
-			if (errno == EINTR)
-				continue;
-			break;
-		}
-		if (ret == 0)
-			continue;
-
-		for (nfds_t i = 0; i < nfds; ++i)
-		{
-			if (!stdinDone && fds[i].fd == stdinPipe[1] && (fds[i].revents & POLLOUT))
-			{
-				ssize_t n = write(stdinPipe[1], body.c_str() + written, body.size() - written);
-				if (n > 0)
-					written += static_cast<size_t>(n);
-				if (n <= 0 || written >= body.size())
-				{
-					close(stdinPipe[1]);
-					stdinDone = true;
-				}
-			}
-			if (fds[i].fd == stdoutPipe[0])
-			{
-				if (fds[i].revents & POLLIN)
-				{
-					char buf[CGI_READ_CHUNKS];
-					ssize_t n = read(stdoutPipe[0], buf, sizeof(buf));
-					if (n > 0)
-						stdoutBuf.append(buf, static_cast<size_t>(n));
-					else
-					{
-						close(stdoutPipe[0]);
-						stdoutDone = true;
-					}
-				}
-				else if (fds[i].revents & (POLLHUP | POLLERR))
-				{
-					close(stdoutPipe[0]);
-					stdoutDone = true;
-				}
-			}
+			result.stdinFd = stdinPipe[1];
+			result.stdinWritten = written;
 		}
 	}
 
-	if (!stdinDone) close(stdinPipe[1]);
-	if (!stdoutDone) close(stdoutPipe[0]);
+	char buf[CGI_READ_CHUNKS];
+	ssize_t nr;
 
-	result.preRead = stdoutBuf;
-	result.stdoutFd = -1;
-	result.pid = pid;
-	result.ok = true;
+	while ((nr = read(stdoutPipe[0], buf, sizeof(buf))) > 0)
+		result.preRead.append(buf, static_cast<size_t>(nr));
+	if (nr == 0)
+	{
+		close(stdoutPipe[0]);
+		result.stdoutFd = -1;
+		{
+			int st = 0;
+			waitpid(pid, &st, 0);
+			result.exitStatus = st;
+		}
+	}
+	else
+	{
+		result.stdoutFd = stdoutPipe[0];
+	}
+
 	return (result);
 }
 
@@ -374,16 +324,26 @@ void CgiHandler::execute(HttpResponse& res) const
 		return ;
 	}
 
-	std::string cgiOutput;
-	char buf[CGI_READ_CHUNKS];
-	ssize_t nr;
+	if (cgi.stdinFd >= 0)
+	{
+		close(cgi.stdinFd);
+		cgi.stdinFd = -1;
+	}
 
-	while ((nr = read(cgi.stdoutFd, buf, sizeof(buf))) > 0)
-		cgiOutput.append(buf, static_cast<size_t>(nr));
-	close(cgi.stdoutFd);
+	std::string cgiOutput = cgi.preRead;
+	if (cgi.stdoutFd >= 0)
+	{
+		char buf[CGI_READ_CHUNKS];
+		ssize_t nr;
+		while ((nr = read(cgi.stdoutFd, buf, sizeof(buf))) > 0)
+			cgiOutput.append(buf, static_cast<size_t>(nr));
+		close(cgi.stdoutFd);
+	}
 
 	int status = 0;
-	pid_t result = waitpid(cgi.pid, &status, 0);
+	pid_t result = cgi.exitStatus >= 0 ? cgi.pid : -2;
+	if (result == -2)
+		result = waitpid(cgi.pid, &status, 0);
 
 	if (result < 0)
 	{

@@ -4,7 +4,6 @@
 #include <ConfigValidator.hpp>
 
 #include <fstream>
-#include <poll.h>
 #include <vector>
 #include <iostream>
 #include <sys/socket.h>

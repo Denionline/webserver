@@ -37,6 +37,7 @@ private:
 	const Server				_server;
 	std::map<int, Connection*>	_connections;
 	std::map<int, int>			_cgiFdToClientFd;
+	std::map<int, int>			_cgiStdinFdToClientFd;
 
 	inline static bool			set_nonblocking(int fd);
 	void						AddingSockets(std::vector<Socket>& sockets, struct epoll_event& ev, int& epollFd);

@@ -2,14 +2,16 @@
 
 Connection::Connection(int fd, const ServerConfig& cfg)
 		: _fd(fd), _state(STATE_READING), _cfg(cfg), _lastActivity(std::time(NULL)), _writePos(0), _bytesReceived(0),
-			_writeBuf(), _parser(), _cgiFd(-1), _cgiPid(-1), _cgiStart(0), _cgiExitStatus(-1)
+			_writeBuf(), _parser(), _cgiFd(-1), _cgiStdinFd(-1), _cgiStdinWritten(0),
+			_cgiPid(-1), _cgiStart(0), _cgiExitStatus(-1)
 {
 }
 
 Connection::Connection(const Connection& copy)
 	: _fd(copy._fd), _state(copy._state), _cfg(copy._cfg), _lastActivity(copy._lastActivity),
 	  _writePos(copy._writePos), _bytesReceived(copy._bytesReceived), _writeBuf(copy._writeBuf), _parser(copy._parser),
-	  _cgiFd(copy._cgiFd), _cgiPid(copy._cgiPid), _cgiStart(copy._cgiStart), _cgiOutput(copy._cgiOutput),
+	  _cgiFd(copy._cgiFd), _cgiStdinFd(copy._cgiStdinFd), _cgiStdinWritten(copy._cgiStdinWritten),
+	  _cgiPid(copy._cgiPid), _cgiStart(copy._cgiStart), _cgiOutput(copy._cgiOutput),
 	  _cgiExitStatus(copy._cgiExitStatus)
 {
 }
@@ -30,6 +32,8 @@ Connection &Connection::operator=(const Connection &copy)
 		_writeBuf = copy._writeBuf;
 		_parser = copy._parser;
 		_cgiFd = copy._cgiFd;
+		_cgiStdinFd = copy._cgiStdinFd;
+		_cgiStdinWritten = copy._cgiStdinWritten;
 		_cgiPid = copy._cgiPid;
 		_cgiStart = copy._cgiStart;
 		_cgiOutput = copy._cgiOutput;
@@ -57,6 +61,11 @@ time_t Connection::getLastActivity() const
 int Connection::getCgiFd() const
 {
 	return _cgiFd;
+}
+
+int Connection::getCgiStdinFd() const
+{
+	return _cgiStdinFd;
 }
 
 pid_t Connection::getCgiPid() const
@@ -180,7 +189,7 @@ CgiStartResult Connection::doProcess(const Config& cfg)
 
 	if (cgiResult.ok)
 	{
-		if (cgiResult.stdoutFd < 0)
+		if (cgiResult.stdoutFd < 0 && cgiResult.stdinFd < 0)
 		{
 			_cgiOutput = cgiResult.preRead;
 			_cgiFd = -1;
@@ -190,9 +199,11 @@ CgiStartResult Connection::doProcess(const Config& cfg)
 			return (cgiResult);
 		}
 		_cgiFd = cgiResult.stdoutFd;
+		_cgiStdinFd = cgiResult.stdinFd;
+		_cgiStdinWritten = cgiResult.stdinWritten;
 		_cgiPid = cgiResult.pid;
 		_cgiStart = std::time(NULL);
-		_cgiOutput.clear();
+		_cgiOutput = cgiResult.preRead;
 		_state = STATE_CGI;
 		_lastActivity = _cgiStart;
 		return (cgiResult);
@@ -254,10 +265,51 @@ void Connection::doCgiRead()
 		doCgiFinish();
 }
 
+bool Connection::doCgiStdinWrite()
+{
+	const std::string& body = _parser.getRequest().getBody();
+
+	if (_cgiStdinWritten >= body.size())
+	{
+		if (_cgiStdinFd >= 0)
+		{
+			close(_cgiStdinFd);
+			_cgiStdinFd = -1;
+		}
+		return (true);
+	}
+
+	ssize_t n = write(_cgiStdinFd, body.c_str() + _cgiStdinWritten, body.size() - _cgiStdinWritten);
+
+	if (n > 0)
+		_cgiStdinWritten += static_cast<size_t>(n);
+	if (n <= 0 && errno != EAGAIN)
+	{
+		close(_cgiStdinFd);
+		_cgiStdinFd = -1;
+		return (true);
+	}
+	if (_cgiStdinWritten >= body.size())
+	{
+		close(_cgiStdinFd);
+		_cgiStdinFd = -1;
+		return (true);
+	}
+	return (false);
+}
+
 void Connection::doCgiFinish()
 {
-	close(_cgiFd);
-	_cgiFd = -1;
+	if (_cgiFd >= 0)
+	{
+		close(_cgiFd);
+		_cgiFd = -1;
+	}
+	if (_cgiStdinFd >= 0)
+	{
+		close(_cgiStdinFd);
+		_cgiStdinFd = -1;
+	}
 
 	int status = 0;
 	pid_t result = -2;
@@ -302,10 +354,15 @@ void Connection::doCgiTimeout()
 		waitpid(_cgiPid, NULL, 0);
 		_cgiPid = -1;
 	}
-	if (_cgiPid >= 0)
+	if (_cgiFd >= 0)
 	{
 		close(_cgiFd);
 		_cgiFd = -1;
+	}
+	if (_cgiStdinFd >= 0)
+	{
+		close(_cgiStdinFd);
+		_cgiStdinFd = -1;
 	}
 	_cgiExitStatus = -1;
 	_cgiOutput.clear();
