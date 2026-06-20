@@ -153,14 +153,28 @@ void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 				epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
 				_cgiFdToClientFd.erase(cgiIt);
 
+				// Close stdin pipe if still open (CGI finished via stdout EOF
+				// before stdin write completed — doCgiFinish leaves stdin open)
 				{
-					std::map<int, int>::iterator	sit = _cgiStdinFdToClientFd.begin();
-					while (sit != _cgiStdinFdToClientFd.end())
+					int stdinFd = conn->getCgiStdinFd();
+					if (stdinFd >= 0)
 					{
-						if (sit->second == clientFd)
-							_cgiStdinFdToClientFd.erase(sit++);
-						else
-							++sit;
+						epoll_ctl(epollFd, EPOLL_CTL_DEL, stdinFd, NULL);
+						_cgiStdinFdToClientFd.erase(stdinFd);
+						close(stdinFd);
+						conn->clearCgiStdin();
+					}
+					else
+					{
+						// stdin already closed by doCgiStdinWrite; clean any stale map entry
+						std::map<int, int>::iterator	sit = _cgiStdinFdToClientFd.begin();
+						while (sit != _cgiStdinFdToClientFd.end())
+						{
+							if (sit->second == clientFd)
+								_cgiStdinFdToClientFd.erase(sit++);
+							else
+								++sit;
+						}
 					}
 				}
 			}

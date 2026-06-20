@@ -69,6 +69,11 @@ int Connection::getCgiStdinFd() const
 	return _cgiStdinFd;
 }
 
+void Connection::clearCgiStdin()
+{
+	_cgiStdinFd = -1;
+}
+
 pid_t Connection::getCgiPid() const
 {
 	return _cgiPid;
@@ -86,6 +91,11 @@ bool Connection::isTimedOut(time_t now, int timeoutSeconds) const
 
 void Connection::resetForNextRequest()
 {
+	if (_cgiStdinFd >= 0)
+	{
+		close(_cgiStdinFd);
+		_cgiStdinFd = -1;
+	}
 	_writeBuf.clear();
 	_writePos = 0;
 	_parser.reset();
@@ -331,11 +341,7 @@ void Connection::doCgiFinish()
 		close(_cgiFd);
 		_cgiFd = -1;
 	}
-	if (_cgiStdinFd >= 0)
-	{
-		close(_cgiStdinFd);
-		_cgiStdinFd = -1;
-	}
+	// stdin pipe not closed here — EventLoop handles both close and map cleanup
 
 	int status = 0;
 	pid_t result = -2;

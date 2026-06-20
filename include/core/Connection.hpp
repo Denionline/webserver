@@ -68,4 +68,5 @@ class Connection
 		int						getCgiStdinFd() const;
 		pid_t					getCgiPid() const;
 		time_t					getCgiStart() const;
+		void					clearCgiStdin();
 };
