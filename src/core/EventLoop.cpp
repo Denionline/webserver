@@ -129,32 +129,88 @@ void EventLoop::AddingSocketsConnection(Socket& socket, int epollFd)
 
 void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 {
-	std::map<int, int>::iterator			cgiIt = _cgiFdToClientFd.find(fd);
-
-	if (cgiIt != _cgiFdToClientFd.end())
 	{
-		int										clientFd = cgiIt->second;
-		std::map<int, Connection*>::iterator	connIt = _connections.find(clientFd);
+		std::map<int, int>::iterator			cgiIt = _cgiFdToClientFd.find(fd);
 
-		if (connIt == _connections.end())
+		if (cgiIt != _cgiFdToClientFd.end())
 		{
-			epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
-			close(fd);
-			_cgiFdToClientFd.erase(cgiIt);
+			int										clientFd = cgiIt->second;
+			std::map<int, Connection*>::iterator	connIt = _connections.find(clientFd);
+
+			if (connIt == _connections.end())
+			{
+				epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
+				close(fd);
+				_cgiFdToClientFd.erase(cgiIt);
+				return ;
+			}
+
+			Connection*								conn = connIt->second;
+
+			conn->doCgiRead();
+			if (conn->getState() != STATE_CGI)
+			{
+				epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
+				_cgiFdToClientFd.erase(cgiIt);
+
+				// Close stdin pipe if still open (CGI finished via stdout EOF
+				// before stdin write completed — doCgiFinish leaves stdin open)
+				{
+					int stdinFd = conn->getCgiStdinFd();
+					if (stdinFd >= 0)
+					{
+						epoll_ctl(epollFd, EPOLL_CTL_DEL, stdinFd, NULL);
+						_cgiStdinFdToClientFd.erase(stdinFd);
+						close(stdinFd);
+						conn->clearCgiStdin();
+					}
+					else
+					{
+						// stdin already closed by doCgiStdinWrite; clean any stale map entry
+						std::map<int, int>::iterator	sit = _cgiStdinFdToClientFd.begin();
+						while (sit != _cgiStdinFdToClientFd.end())
+						{
+							if (sit->second == clientFd)
+								_cgiStdinFdToClientFd.erase(sit++);
+							else
+								++sit;
+						}
+					}
+				}
+			}
+			if (conn->getState() == STATE_DISCONNECTING)
+				closeConnection(clientFd, epollFd);
 			return ;
 		}
+	}
 
-		Connection*								conn = connIt->second;
+	{
+		std::map<int, int>::iterator			stdinIt = _cgiStdinFdToClientFd.find(fd);
 
-		conn->doCgiRead();
-		if (conn->getState() != STATE_CGI)
+		if (stdinIt != _cgiStdinFdToClientFd.end())
 		{
-			epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
-			_cgiFdToClientFd.erase(cgiIt);
+			int										clientFd = stdinIt->second;
+			std::map<int, Connection*>::iterator	connIt = _connections.find(clientFd);
+
+			if (connIt == _connections.end())
+			{
+				epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
+				close(fd);
+				_cgiStdinFdToClientFd.erase(stdinIt);
+				return ;
+			}
+
+			Connection*								conn = connIt->second;
+
+			if (conn->doCgiStdinWrite())
+			{
+				epoll_ctl(epollFd, EPOLL_CTL_DEL, fd, NULL);
+				_cgiStdinFdToClientFd.erase(stdinIt);
+			}
+			if (conn->getState() == STATE_DISCONNECTING)
+				closeConnection(clientFd, epollFd);
+			return ;
 		}
-		if (conn->getState() == STATE_DISCONNECTING)
-			closeConnection(clientFd, epollFd);
-		return ;
 	}
 
 	std::map<int, Connection*>::iterator	it = _connections.find(fd);
@@ -173,23 +229,52 @@ void EventLoop::dispatchClient(int fd, unsigned int events, int epollFd)
 
 			if (cgiResult.ok)
 			{
-				if (cgiResult.stdoutFd < 0)
+				if (cgiResult.stdoutFd < 0 && cgiResult.stdinFd < 0)
 				{
-					// CGI already completed synchronously (pre-read all data)
 					if (conn->getState() == STATE_DISCONNECTING)
 						closeConnection(fd, epollFd);
 					return ;
 				}
-				struct epoll_event	pipeEv;
 
-				pipeEv.events = EPOLLIN;
-				pipeEv.data.fd = cgiResult.stdoutFd;
-				if (epoll_ctl(epollFd, EPOLL_CTL_ADD, cgiResult.stdoutFd, &pipeEv) == 0) {
-					_cgiFdToClientFd[cgiResult.stdoutFd] = fd;
-				}
-				else
+				bool allOk = true;
+
+				if (cgiResult.stdoutFd >= 0)
 				{
-					close(cgiResult.stdoutFd);
+					struct epoll_event	pipeEv;
+
+					pipeEv.events = EPOLLIN;
+					pipeEv.data.fd = cgiResult.stdoutFd;
+					if (epoll_ctl(epollFd, EPOLL_CTL_ADD, cgiResult.stdoutFd, &pipeEv) == 0) {
+						_cgiFdToClientFd[cgiResult.stdoutFd] = fd;
+					}
+					else
+					{
+						close(cgiResult.stdoutFd);
+						allOk = false;
+					}
+				}
+				if (cgiResult.stdinFd >= 0)
+				{
+					struct epoll_event	stdinEv;
+
+					stdinEv.events = EPOLLOUT;
+					stdinEv.data.fd = cgiResult.stdinFd;
+					if (epoll_ctl(epollFd, EPOLL_CTL_ADD, cgiResult.stdinFd, &stdinEv) == 0) {
+						_cgiStdinFdToClientFd[cgiResult.stdinFd] = fd;
+					}
+					else
+					{
+						close(cgiResult.stdinFd);
+						allOk = false;
+					}
+				}
+				if (!allOk)
+				{
+					if (cgiResult.stdoutFd >= 0)
+					{
+						_cgiFdToClientFd.erase(cgiResult.stdoutFd);
+						close(cgiResult.stdoutFd);
+					}
 					kill(cgiResult.pid, SIGKILL);
 					waitpid(cgiResult.pid, NULL, 0);
 					conn->doCgiTimeout();
@@ -225,6 +310,13 @@ void EventLoop::closeConnection(int fd, int epollFd)
 			{
 				epoll_ctl(epollFd, EPOLL_CTL_DEL, pipeFd, NULL);
 				_cgiFdToClientFd.erase(pipeFd);
+			}
+			int		stdinPipeFd = conn->getCgiStdinFd();
+
+			if (stdinPipeFd >= 0)
+			{
+				epoll_ctl(epollFd, EPOLL_CTL_DEL, stdinPipeFd, NULL);
+				_cgiStdinFdToClientFd.erase(stdinPipeFd);
 			}
 			conn->doCgiTimeout();
 		}
@@ -264,6 +356,12 @@ void EventLoop::checkTimeouts(int epollFd)
 					epoll_ctl(epollFd, EPOLL_CTL_DEL, pipeFd, NULL);
 					timedOutPipes.push_back(pipeFd);
 				}
+				int stdinPipeFd = conn->getCgiStdinFd();
+				if (stdinPipeFd >= 0)
+				{
+					epoll_ctl(epollFd, EPOLL_CTL_DEL, stdinPipeFd, NULL);
+					timedOutPipes.push_back(stdinPipeFd);
+				}
 				conn->doCgiTimeout();
 			}
 			continue ;
@@ -275,7 +373,10 @@ void EventLoop::checkTimeouts(int epollFd)
 		}
 	}
 	for (size_t i = 0; i < timedOutPipes.size(); ++i)
+	{
 		_cgiFdToClientFd.erase(timedOutPipes[i]);
+		_cgiStdinFdToClientFd.erase(timedOutPipes[i]);
+	}
 	for (size_t i = 0; i < toClose.size(); ++i)
 		closeConnection(toClose[i], epollFd);
 }

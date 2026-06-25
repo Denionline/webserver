@@ -1,4 +1,5 @@
 #include "HttpParser.hpp"
+#include <iostream>
 
 static std::string	trim(const std::string& s) {
 	size_t	start = 0, end;
@@ -40,15 +41,19 @@ bool	HttpParser::feed(const char* data, size_t len)
 	_buffer.append(data, len);
 
 	if (_stage == REQUEST_LINE) {
-		size_t pos = _buffer.find("\r\n");
-		if (pos == std::string::npos) {
-			return (true);
-		}
+		while (true)
+		{
+			size_t pos = _buffer.find("\r\n");
+			if (pos == std::string::npos)
+				return (true);
 
-		std::string line = _buffer.substr(0, pos);
-		_buffer.erase(0, pos + 2);
-		if (!_parseRequestLine(line)) {
-			return (false);
+			std::string line = _buffer.substr(0, pos);
+			_buffer.erase(0, pos + 2);
+			if (line.empty())
+				continue;
+			if (!_parseRequestLine(line))
+				return (false);
+			break;
 		}
 		_stage = HEADERS;
 	}
@@ -70,6 +75,8 @@ bool	HttpParser::feed(const char* data, size_t len)
 			_stage = DONE;
 			return (true);
 		}
+		if (!_chunked)
+			_buffer.reserve(_contentLength);
 		_stage = BODY;
 	}
 
@@ -114,6 +121,7 @@ const	HttpRequest& HttpParser::getRequest() const {
 }
 
 void	HttpParser::reset() {
+	_buffer.clear();
 	_contentLength = 0;
 	_chunked = false;
 	_error = false;
@@ -141,6 +149,7 @@ bool	HttpParser::_parseRequestLine( const std::string& line ) {
 	{
 		_error    = true;
 		_errorMsg = "Malformed request line: missing method";
+		std::cerr << "[PARSER] fd=N/A raw line=[" << line << "]" << std::endl;
 		return false;
 	}
 
