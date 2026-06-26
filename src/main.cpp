@@ -13,8 +13,6 @@
 #include <sys/epoll.h>
 
 int	main( int argc , char *argv[] ) {
-
-
 	(--argc, ++argv);
 
 	try {
@@ -28,7 +26,5 @@ int	main( int argc , char *argv[] ) {
 		std::cerr << e.what() << '\n';
 		return (1);
 	}
-
-
 	return (0);
 }
