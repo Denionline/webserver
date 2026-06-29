@@ -259,8 +259,14 @@ CgiStartResult CgiHandler::start() const
 	close(stdinPipe[0]);
 	close(stdoutPipe[1]);
 
-	fcntl(stdinPipe[1], F_SETFL, O_NONBLOCK);
-	fcntl(stdoutPipe[0], F_SETFL, O_NONBLOCK);
+	if (fcntl(stdinPipe[1], F_SETFL, O_NONBLOCK) < 0 || fcntl(stdoutPipe[0], F_SETFL, O_NONBLOCK) < 0)
+	{
+		close(stdinPipe[1]);
+		close(stdoutPipe[0]);
+		kill(pid, SIGKILL);
+		waitpid(pid, NULL, 0);
+		return (result);
+	}
 
 	const std::string& body = _req.getBody();
 	size_t written = 0;
@@ -289,75 +295,6 @@ CgiStartResult CgiHandler::start() const
 			result.stdinWritten = written;
 		}
 	}
-
-	char buf[CGI_READ_CHUNKS];
-	ssize_t nr;
-
-	while ((nr = read(stdoutPipe[0], buf, sizeof(buf))) > 0)
-		result.preRead.append(buf, static_cast<size_t>(nr));
-	if (nr == 0)
-	{
-		close(stdoutPipe[0]);
-		result.stdoutFd = -1;
-		{
-			int st = 0;
-			waitpid(pid, &st, 0);
-			result.exitStatus = st;
-		}
-	}
-	else
-	{
-		result.stdoutFd = stdoutPipe[0];
-	}
-
+	result.stdoutFd = stdoutPipe[0];
 	return (result);
-}
-
-void CgiHandler::execute(HttpResponse& res) const
-{
-	CgiStartResult cgi = start();
-
-	if (!cgi.ok)
-	{
-		res.setStatus(500, "Internal Server Error");
-		res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
-		return ;
-	}
-
-	if (cgi.stdinFd >= 0)
-	{
-		close(cgi.stdinFd);
-		cgi.stdinFd = -1;
-	}
-
-	std::string cgiOutput = cgi.preRead;
-	if (cgi.stdoutFd >= 0)
-	{
-		char buf[CGI_READ_CHUNKS];
-		ssize_t nr;
-		while ((nr = read(cgi.stdoutFd, buf, sizeof(buf))) > 0)
-			cgiOutput.append(buf, static_cast<size_t>(nr));
-		close(cgi.stdoutFd);
-	}
-
-	int status = 0;
-	pid_t result = cgi.exitStatus >= 0 ? cgi.pid : -2;
-	if (result == -2)
-		result = waitpid(cgi.pid, &status, 0);
-
-	if (result < 0)
-	{
-		kill(cgi.pid, SIGKILL);
-		waitpid(cgi.pid, &status, 0);
-		res.setStatus(500, "Internal Server Error");
-		res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
-		return ;
-	}
-	if (WIFEXITED(status) && WEXITSTATUS(status) != 0)
-	{
-		res.setStatus(500, "Internal Server Error");
-		res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
-		return ;
-	}
-	parseCgiOutput(res, cgiOutput);
 }

@@ -24,11 +24,9 @@ struct CgiStartResult
 	int			stdoutFd;
 	pid_t		pid;
 	bool		ok;
-	std::string	preRead;
-	int			exitStatus;
 	size_t		stdinWritten;
 
-	CgiStartResult() : stdinFd(-1), stdoutFd(-1), pid(-1), ok(false), exitStatus(-1), stdinWritten(0) {}
+	CgiStartResult() : stdinFd(-1), stdoutFd(-1), pid(-1), ok(false), stdinWritten(0) {}
 };
 
 class CgiHandler
@@ -48,7 +46,6 @@ class CgiHandler
 												const std::string& fspath, const std::string& interpreter);
 									~CgiHandler();
 		CgiStartResult				start() const;
-		void						execute(HttpResponse& res) const;
 		void						parseCgiOutput(HttpResponse& res, const std::string& output) const;
 		static std::string			findInterpreter(const LocationConfig& loc, const std::string& fspath);
 };

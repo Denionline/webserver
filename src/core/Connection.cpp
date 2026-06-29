@@ -4,7 +4,7 @@
 Connection::Connection(int fd, const ServerConfig& cfg)
 		: _fd(fd), _state(STATE_READING), _cfg(cfg), _lastActivity(std::time(NULL)), _writePos(0), _bytesReceived(0),
 			_writeBuf(), _parser(), _cgiFd(-1), _cgiStdinFd(-1), _cgiStdinWritten(0),
-			_cgiPid(-1), _cgiStart(0), _cgiExitStatus(-1), _forceDisconnect(false)
+			_cgiPid(-1), _cgiStart(0), _forceDisconnect(false)
 {
 }
 
@@ -12,8 +12,7 @@ Connection::Connection(const Connection& copy)
 	: _fd(copy._fd), _state(copy._state), _cfg(copy._cfg), _lastActivity(copy._lastActivity),
 	  _writePos(copy._writePos), _bytesReceived(copy._bytesReceived), _writeBuf(copy._writeBuf), _parser(copy._parser),
 	  _cgiFd(copy._cgiFd), _cgiStdinFd(copy._cgiStdinFd), _cgiStdinWritten(copy._cgiStdinWritten),
-	  _cgiPid(copy._cgiPid), _cgiStart(copy._cgiStart), _cgiOutput(copy._cgiOutput),
-	  _cgiExitStatus(copy._cgiExitStatus), _forceDisconnect(copy._forceDisconnect)
+	  _cgiPid(copy._cgiPid), _cgiStart(copy._cgiStart), _cgiOutput(copy._cgiOutput), _forceDisconnect(copy._forceDisconnect)
 {
 }
 
@@ -38,7 +37,6 @@ Connection &Connection::operator=(const Connection &copy)
 		_cgiPid = copy._cgiPid;
 		_cgiStart = copy._cgiStart;
 		_cgiOutput = copy._cgiOutput;
-		_cgiExitStatus = copy._cgiExitStatus;
 		const_cast<ServerConfig&>(_cfg) = copy._cfg;
 	}
 	return (*this);
@@ -192,7 +190,6 @@ void Connection::doRead()
 				return ;
 			}
 		}
-
 		if (_parser.isComplete())
 			_state = STATE_PROCESSING;
 	}
@@ -220,21 +217,12 @@ CgiStartResult Connection::doProcess(const Config& cfg)
 
 	if (cgiResult.ok)
 	{
-		if (cgiResult.stdoutFd < 0 && cgiResult.stdinFd < 0)
-		{
-			_cgiOutput = cgiResult.preRead;
-			_cgiFd = -1;
-			_cgiPid = cgiResult.pid;
-			_cgiExitStatus = cgiResult.exitStatus;
-			doCgiFinish();
-			return (cgiResult);
-		}
 		_cgiFd = cgiResult.stdoutFd;
 		_cgiStdinFd = cgiResult.stdinFd;
 		_cgiStdinWritten = cgiResult.stdinWritten;
 		_cgiPid = cgiResult.pid;
 		_cgiStart = std::time(NULL);
-		_cgiOutput = cgiResult.preRead;
+		_cgiOutput.clear();
 		_state = STATE_CGI;
 		_lastActivity = _cgiStart;
 		return (cgiResult);
@@ -341,25 +329,23 @@ void Connection::doCgiFinish()
 		close(_cgiFd);
 		_cgiFd = -1;
 	}
-	// stdin pipe not closed here — EventLoop handles both close and map cleanup
 
 	int status = 0;
-	pid_t result = -2;
-	if (_cgiExitStatus >= 0)
+	if (_cgiPid > 0)
 	{
-		status = _cgiExitStatus;
-		result = _cgiPid;
-	}
-	else if (_cgiPid > 0)
-	{
-		result = waitpid(_cgiPid, &status, 0);
+		pid_t r = waitpid(_cgiPid, &status, WNOHANG);
+
+		if (r == 0)
+		{
+			kill(_cgiPid, SIGTERM);
+			waitpid(_cgiPid, &status, 0);
+		}
 	}
 	_cgiPid = -1;
-	_cgiExitStatus = -1;
 
 	HttpResponse res;
 
-	if (result < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
 	{
 		res.setStatus(500, "Internal Server Error");
 		res.setBody("<html><body><h1>500 Internal Server Error</h1></body></html>\n", "text/html");
@@ -400,7 +386,6 @@ void Connection::doCgiTimeout()
 		close(_cgiStdinFd);
 		_cgiStdinFd = -1;
 	}
-	_cgiExitStatus = -1;
 	_cgiOutput.clear();
 	_forceDisconnect = true;
 

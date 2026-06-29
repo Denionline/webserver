@@ -1,4 +1,5 @@
 #include "Socket.hpp"
+#include <unistd.h>
 
 Socket::Socket( void )
 {}
@@ -16,7 +17,11 @@ int	Socket::bindAndListen( const std::string& host , int port ) {
 	if (sockFd < 0)
 		throw SocketException("failed to open socket");
 
-	fcntl(sockFd, F_SETFL, O_NONBLOCK);
+	if (fcntl(sockFd, F_SETFL, O_NONBLOCK) < 0)
+	{
+		close(sockFd);
+		throw SocketException("failed to set socket non-blocking on " + host);
+	}
 
 	int opt = 1;
 	setsockopt(sockFd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
