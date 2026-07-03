@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>webserv — CGI Tester</title>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+			}
+
+			body {
+				font-family: "Nunito", sans-serif;
+				min-height: 100vh;
+				display: flex;
+				flex-direction: column;
+				background: linear-gradient(
+					170deg,
+					#c9e8f8 0%,
+					#a8d4f0 30%,
+					#d6edf9 70%,
+					#eaf5fc 100%
+				);
+				position: relative;
+			}
+
+			.clouds {
+				position: fixed;
+				inset: 0;
+				pointer-events: none;
+				z-index: 0;
+			}
+
+			.cloud {
+				position: absolute;
+				background: white;
+				border-radius: 999px;
+				opacity: 0.55;
+				filter: blur(18px);
+			}
+
+			.cloud-1 {
+				width: 320px;
+				height: 90px;
+				top: 5%;
+				left: -60px;
+				animation: drift 22s linear infinite;
+			}
+			.cloud-2 {
+				width: 200px;
+				height: 60px;
+				top: 18%;
+				right: -40px;
+				animation: drift 30s linear infinite reverse;
+			}
+			.cloud-3 {
+				width: 260px;
+				height: 75px;
+				top: 35%;
+				left: 5%;
+				animation: drift 26s linear infinite 4s;
+			}
+			.cloud-4 {
+				width: 180px;
+				height: 50px;
+				top: 12%;
+				left: 50%;
+				animation: drift 34s linear infinite 10s;
+				opacity: 0.35;
+			}
+
+			@keyframes drift {
+				from {
+					transform: translateX(0);
+				}
+				to {
+					transform: translateX(120px);
+				}
+			}
+
+			nav {
+				position: relative;
+				z-index: 10;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 1.25rem 2rem;
+			}
+
+			.logo {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				font-weight: 900;
+				font-size: 1.15rem;
+				color: #1a3a5c;
+				text-decoration: none;
+			}
+
+			.hero {
+				position: relative;
+				z-index: 1;
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: flex-start;
+				padding: 1rem 1rem 3rem;
+			}
+
+			.duck-container {
+				margin-bottom: 1rem;
+			}
+
+			.character {
+				font-size: clamp(60px, 10vw, 90px);
+				line-height: 1;
+				display: block;
+				animation: wobble 3.5s ease-in-out infinite;
+				filter: drop-shadow(0 12px 24px rgba(60, 110, 170, 0.25));
+				cursor: default;
+				text-align: center;
+			}
+
+			@keyframes wobble {
+				0%,
+				100% {
+					transform: rotate(-4deg) translateY(0);
+				}
+				30% {
+					transform: rotate(3deg) translateY(-8px);
+				}
+				60% {
+					transform: rotate(-2deg) translateY(-4px);
+				}
+			}
+
+			.shadow-blob {
+				width: 70px;
+				height: 10px;
+				background: rgba(80, 130, 180, 0.18);
+				border-radius: 50%;
+				filter: blur(6px);
+				margin: -2px auto 0;
+				animation: shadow-pulse 3.5s ease-in-out infinite;
+			}
+
+			@keyframes shadow-pulse {
+				0%,
+				100% {
+					transform: scaleX(1);
+					opacity: 0.7;
+				}
+				30% {
+					transform: scaleX(0.8);
+					opacity: 0.4;
+				}
+			}
+
+			.headline {
+				font-size: clamp(1.5rem, 3vw, 2rem);
+				font-weight: 900;
+				color: #162d48;
+				margin-top: 0.5rem;
+				letter-spacing: -0.5px;
+				text-align: center;
+			}
+
+			.subline {
+				font-size: 0.95rem;
+				color: #5a82a8;
+				margin-top: 0.2rem;
+				margin-bottom: 2rem;
+				font-weight: 600;
+				text-align: center;
+			}
+
+			.card {
+				background: rgba(255, 255, 255, 0.85);
+				backdrop-filter: blur(8px);
+				-webkit-backdrop-filter: blur(8px);
+				border-radius: 24px;
+				padding: 1.75rem;
+				max-width: 640px;
+				width: 100%;
+				box-shadow: 0 8px 32px rgba(26, 58, 92, 0.08);
+				border: 1px solid rgba(255, 255, 255, 0.6);
+				display: flex;
+				flex-direction: column;
+			}
+
+			.card-header {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				gap: 1rem;
+				margin-bottom: 1.1rem;
+			}
+
+			.card h2 {
+				font-size: 1.05rem;
+				font-weight: 900;
+				color: #1a3a5c;
+			}
+
+			.btn-refresh {
+				border: none;
+				background: #eaf5fc;
+				color: #1a3a5c;
+				font-family: "Nunito", sans-serif;
+				font-size: 0.8rem;
+				font-weight: 700;
+				padding: 0.55rem 0.9rem;
+				border-radius: 10px;
+				cursor: pointer;
+				transition: 0.2s;
+			}
+
+			.btn-refresh:hover {
+				background: #dff2ff;
+				transform: translateY(-1px);
+			}
+
+			.script-list {
+				display: flex;
+				flex-direction: column;
+				gap: 12px;
+			}
+
+			.empty-state {
+				text-align: center;
+				padding: 1.5rem 1rem;
+				color: #5a82a8;
+				font-weight: 700;
+				font-size: 0.85rem;
+			}
+
+			.script-item {
+				display: flex;
+				align-items: center;
+				gap: 14px;
+				background: white;
+				border: 2px solid rgba(168, 212, 240, 0.35);
+				border-radius: 16px;
+				padding: 0.9rem 1rem;
+			}
+
+			.script-lang {
+				flex-shrink: 0;
+				width: 42px;
+				height: 42px;
+				border-radius: 12px;
+				background: #eaf5fc;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				font-size: 1.4rem;
+			}
+
+			.script-body {
+				flex: 1;
+				min-width: 0;
+				text-align: left;
+			}
+
+			.script-name {
+				font-weight: 800;
+				color: #1a3a5c;
+				font-size: 0.95rem;
+			}
+
+			.script-desc {
+				font-size: 0.78rem;
+				color: #5a82a8;
+				font-weight: 600;
+				margin-top: 2px;
+			}
+
+			.btn-submit {
+				font-family: "Nunito", sans-serif;
+				font-size: 0.85rem;
+				font-weight: 700;
+				color: white;
+				background: #1a3a5c;
+				border: none;
+				border-radius: 12px;
+				padding: 0.65rem 1.3rem;
+				cursor: pointer;
+				box-shadow: 0 4px 12px rgba(26, 58, 92, 0.15);
+				transition:
+					transform 0.15s,
+					background 0.15s,
+					box-shadow 0.15s;
+				flex-shrink: 0;
+			}
+
+			.btn-submit:hover {
+				background: #11273f;
+				transform: translateY(-1px);
+				box-shadow: 0 6px 16px rgba(26, 58, 92, 0.25);
+			}
+
+			.btn-submit:disabled {
+				opacity: 0.6;
+				cursor: default;
+				transform: none;
+			}
+
+			.console-card {
+				max-width: 900px;
+				width: 100%;
+				background: #111622;
+				color: #a8d4f0;
+				border-radius: 20px;
+				padding: 1.25rem;
+				margin-top: 2rem;
+				box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+				font-family: monospace;
+				font-size: 0.85rem;
+				z-index: 2;
+			}
+
+			.console-header {
+				display: flex;
+				justify-content: space-between;
+				color: #5a82a8;
+				border-bottom: 1px solid #1a2336;
+				padding-bottom: 0.5rem;
+				margin-bottom: 0.5rem;
+				font-weight: bold;
+			}
+
+			.console-output {
+				max-height: 320px;
+				overflow-y: auto;
+				white-space: pre-wrap;
+			}
+
+			.status-badge {
+				display: inline-block;
+				padding: 2px 6px;
+				border-radius: 4px;
+				font-weight: bold;
+			}
+			.status-2xx {
+				background: #1b4332;
+				color: #52b788;
+			}
+			.status-4xx,
+			.status-5xx {
+				background: #4c1c24;
+				color: #ff758f;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="clouds">
+			<div class="cloud cloud-1"></div>
+			<div class="cloud cloud-2"></div>
+			<div class="cloud cloud-3"></div>
+			<div class="cloud cloud-4"></div>
+		</div>
+
+		<nav>
+			<a href="/" class="logo">✦ webserv</a>
+		</nav>
+
+		<div class="hero">
+			<div class="duck-container">
+				<span class="character" title="Beep boop, executing script...">🤖</span>
+				<div class="shadow-blob"></div>
+			</div>
+
+			<h1 class="headline">CGI Playground</h1>
+			<p class="subline">
+				Run a real script through Webserv's CGI pipe and inspect the
+				generated response.
+			</p>
+
+			<div class="card">
+				<div class="card-header">
+					<h2>Available scripts</h2>
+					<button class="btn-refresh" id="btn-refresh">Refresh</button>
+				</div>
+				<div class="script-list" id="script-list">
+					<div class="empty-state">Loading scripts from cgi-bin...</div>
+				</div>
+			</div>
+
+			<div class="console-card">
+				<div class="console-header">
+					<span>CGI RESPONSE CONSOLE</span>
+					<span id="response-status">---</span>
+				</div>
+				<div class="console-output" id="console-output">
+					> Waiting for a script to run...
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const LIST_URL = "/cgi-bin/list.py";
+
+			const scriptList = document.getElementById("script-list");
+			const consoleOutput = document.getElementById("console-output");
+			const responseStatus = document.getElementById("response-status");
+
+			function prettyBody(text) {
+				try {
+					return JSON.stringify(JSON.parse(text), null, 2);
+				} catch (e) {
+					return text;
+				}
+			}
+
+			function logResponse(status, statusText, headers, body) {
+				const isSuccess = status >= 200 && status < 300;
+				responseStatus.innerHTML = `<span class="status-badge ${isSuccess ? "status-2xx" : "status-4xx"}">${status} ${statusText}</span>`;
+
+				let headerStr = "";
+				headers.forEach((val, key) => {
+					headerStr += `${key}: ${val}\n`;
+				});
+
+				consoleOutput.innerText = `[Received Headers]\n${headerStr}\n[Script Output]\n${prettyBody(body)}`;
+			}
+
+			function logError(err) {
+				responseStatus.innerHTML = `<span class="status-badge status-5xx">FAIL</span>`;
+				consoleOutput.innerText = `Connection error / Request rejected:\n${err.message}`;
+			}
+
+			function runScript(script, button) {
+				button.disabled = true;
+				consoleOutput.innerText = `> Running ${script.name}...`;
+
+				fetch(script.url)
+					.then(async (res) =>
+						logResponse(
+							res.status,
+							res.statusText,
+							res.headers,
+							await res.text(),
+						),
+					)
+					.catch((err) => logError(err))
+					.finally(() => {
+						button.disabled = false;
+					});
+			}
+
+			function renderScripts(scripts) {
+				if (!Array.isArray(scripts) || scripts.length === 0) {
+					scriptList.innerHTML = `<div class="empty-state">No scripts found in cgi-bin.</div>`;
+					return;
+				}
+
+				scriptList.innerHTML = "";
+
+				scripts.forEach((script) => {
+					const item = document.createElement("div");
+					item.className = "script-item";
+					item.innerHTML = `
+            <div class="script-lang">${script.lang}</div>
+            <div class="script-body">
+              <div class="script-name">${script.name}</div>
+              <div class="script-desc">${script.desc}</div>
+            </div>
+            <button class="btn-submit">Run</button>
+          `;
+					item
+						.querySelector("button")
+						.addEventListener("click", (e) => runScript(script, e.target));
+					scriptList.appendChild(item);
+				});
+			}
+
+			async function loadScripts() {
+				scriptList.innerHTML = `<div class="empty-state">Loading scripts from cgi-bin...</div>`;
+
+				try {
+					const res = await fetch(LIST_URL);
+					const scripts = await res.json();
+
+					renderScripts(scripts);
+				} catch (err) {
+					scriptList.innerHTML = `<div class="empty-state">Failed to load script list.</div>`;
+					logError(err);
+				}
+			}
+
+			document.getElementById("btn-refresh").addEventListener("click", loadScripts);
+
+			loadScripts();
+		</script>
+	</body>
+</html>
