@@ -463,15 +463,13 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 		if (isCgiRequest(*loc, fspath))
 		{
 			std::string interpreter = CgiHandler::findInterpreter(*loc, fspath);
-			if (cgiOut != NULL)
+			if (cgiOut == NULL)
 			{
-				CgiHandler cgi(req, server, *loc, fspath, interpreter);
-
-				*cgiOut = cgi.start();
+				_buildErrorResponse(res, server, 500, "Internal Server Error");
 				return (res);
 			}
 			CgiHandler cgi(req, server, *loc, fspath, interpreter);
-			cgi.execute(res);
+			*cgiOut = cgi.start();
 			return (res);
 		}
 	}
@@ -484,7 +482,6 @@ HttpResponse HttpHandler::handleRequest(const HttpRequest& req, const Config& cf
 	else
 		_buildErrorResponse(res, server, 501, "Not Implemented");
 
-	// For HEAD requests, return the same headers as GET but no body.
 	if (req.getMethod() == "HEAD")
 	{
 		std::string cl = res.getHeader("Content-Length");
